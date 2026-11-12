@@ -2,8 +2,6 @@ name: Sync examples
 
 on:
   workflow_dispatch:  # manual trigger: gh workflow run sync-examples.yml
-  schedule:
-    - cron: '0 8 * * 1'  # every Monday 8am UTC
 
 jobs:
   sync:
