@@ -22611,7 +22611,10 @@ function explicitEngine() {
 function readEngine(backend) {
   const explicit = explicitEngine();
   if (explicit !== void 0) {
-    return explicit.toLowerCase() === "twin" ? "twin" : "reference";
+    const value = explicit.toLowerCase();
+    if (value === "twin") return "twin";
+    if (value === "l13a") return "l13a";
+    return "reference";
   }
   return UNSET_ENGINE[backend];
 }
@@ -22636,6 +22639,11 @@ function serverActionItems(host) {
       label: radio(host.engine === "twin", "Twin (performance)"),
       description: "faster per edit, ~2x memory (~1.2 GB in the web host)",
       engine: "twin"
+    },
+    {
+      label: radio(host.engine === "l13a", "L13a"),
+      description: "L13a elaborator (L12 lineage + L13 surface/prelude); full LSP switch",
+      engine: "l13a"
     }
   );
   if (host.canUseCli) {
@@ -22708,6 +22716,8 @@ function engineTag() {
       return "Ref";
     case "twin":
       return "Twin";
+    case "l13a":
+      return "L13a";
     default:
       return "";
   }
