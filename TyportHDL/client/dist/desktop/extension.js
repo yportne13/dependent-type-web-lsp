@@ -22593,16 +22593,14 @@ var SECTION = "typort-hdl";
 var ENGINE_KEY = "cli-server.engine";
 var BACKEND_KEY = "lsp-mode";
 var UNSET_ENGINE = {
-  // The CLI backend runs the L13 twin.  The web (wasm) backend defaults to
-  // the reference elaborator: the twin's resident state needs ~1.2 GB of the
-  // wasm module's hard 2 GiB linear-memory ceiling (the SharedArrayBuffer
-  // maximum) for one proof-sized file, and a guest that cannot grow dies as a
-  // `RuntimeError: unreachable` trap that the client never sees — the status
-  // bar keeps claiming "running" while the server is gone.  The reference
-  // path needs ~0.33 GB for the same file.  Opt back in per machine with
-  // `typort-hdl.cli-server.engine = "twin"`.
-  wasm: "reference",
-  cli: "twin"
+  // 2026-12-18: both hosts default to L13a.  Until then the CLI backend used
+  // the L13 twin and wasm used the reference engine (the twin's resident
+  // state could exceed the wasm module's 2 GiB linear-memory ceiling — the
+  // SharedArrayBuffer maximum — and a guest that cannot grow dies as a
+  // `RuntimeError: unreachable` trap).  Explicit `reference` / `twin`
+  // settings still opt back into either engine per machine.
+  wasm: "l13a",
+  cli: "l13a"
 };
 function explicitEngine() {
   const inspect = import_vscode.workspace.getConfiguration(SECTION).inspect(ENGINE_KEY);
@@ -22765,8 +22763,8 @@ async function startLanguageServer(context, wasm) {
       mountPoints: [
         { kind: "workspaceFolder" }
       ],
-      // Pass the engine explicitly: the server's own default is the twin,
-      // and this is the only channel that can select `reference`.
+      // Pass the engine explicitly: the server defaults to L13a too, and
+      // this is the only channel that can select `reference` / `twin`.
       env: { TYPORT_LSP_ENGINE: engine }
     };
     const filename = import_vscode2.Uri.joinPath(context.extensionUri, "client", "server.wasm");

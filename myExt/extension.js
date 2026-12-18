@@ -1219,6 +1219,7 @@ def ae: Arith = add_expr(lit(1), mul_expr(lit(2), lit(3)))
 println(eval_arith(ae))
 
 // ---------- 18: Euclid's GCD ----------
+//#[trusted] Euclid's algorithm: (a,b) -> (b,a) then subtract; well-founded measure on sum
 def gcd(a: Nat, b: Nat): Nat =
     match b {
         case zero => a
@@ -2745,6 +2746,7 @@ def cast_uint[width: Nat, len: Nat](t: UInt[(width + 1) + (log2Up len)]): UInt[(
 //      嵌套公式，cast_uint 用 uint_cast_prove 把它证明成目标位宽
 //      w + log2Up (len + 1)（div2Up/log2Up 的递归定义性归约在
 //      unifier 里闭合，证明本身只负责外层加法重排）。
+//#[trusted] halves vector length via adder_tree_step (div2Up len < len+1); type-level log2Up proof
 def adder_tree[width: Nat, len: Nat](x: Vec[UInt[width]] (len + 1)): UInt[width + log2Up (len + 1)] =
     match x {
         case cons(a, nil) => a
@@ -4359,7 +4361,7 @@ println(moduleTreeVL(SyncRam.create[64, 8].tree))
 //  28a  SInt * SInt：有符号乘，结果宽 w1+w2（与 UInt 同规则）
 //  28b  bcdAdd：多位 BCD 波纹进位加法（bcdAddDigits 结构递归）
 //       每 digit 一个 4-bit wire（let 绑定名 + _bcd<k>），再拼接输出
-//  28c  Vec (HVec)：vecFillUInt 工厂 + 批量赋值（v := value / vecAssignUInt）
+//  28c  Vec (HVec)：vecFillUInt 工厂 + foreach 逐元素填充 + 同规格 vec 赋值 w := v
 //
 // 三个特性都写在新 tests/hdl_completion_tests.rs 的回归测试里，
 // 说明见 docs/hdl-completion-2026-12-17.md。
@@ -4386,14 +4388,15 @@ module bcdAdd2Demo {
 println("=== 28b: 两位 BCD 加法 ===")
 println(moduleTreeVL(bcdAdd2Demo.create.tree))
 
-// 28c: Vec[UInt[8]] 3 的 fill 工厂、\`v := value\` 填充、vecAssignUInt 逐元素赋值
+// 28c: Vec[UInt[8]] 3 的 fill 工厂、\`foreach\` 逐元素填充、同规格 \`w := v\` 赋值
+//      （\`:=\` 只用于两侧同规格的 Vec；对单个 UInt 的逐元素赋值写 foreach）
 module vecFillDemo {
     input a = UInt[8]
     output s = UInt[8]
     let v = vecFillUInt[8](3)
-    v := a
+    v.foreach(x => x := a)
     let w = vecFillUInt[8](3)
-    vecAssignUInt(w, v)
+    w := v
     s := w.at(1, a)
 }
 println("=== 28c: Vec fill 工厂 + 批量赋值 ===")
