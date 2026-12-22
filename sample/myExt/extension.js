@@ -492,7 +492,93 @@
                 n.Uri.parse('memfs:/sample-folder/hdl/28-hdl-completion.typort'),
                 a.encode(s.file_hdl_28_hdl_completion),
                 { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_compose_proof.typort'),
+                a.encode(s.file_hdl_compose_proof),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_contract_proof.typort'),
+                a.encode(s.file_hdl_contract_proof),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_divmod_allwidths.typort'),
+                a.encode(s.file_hdl_divmod_allwidths),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_divmod_proof.typort'),
+                a.encode(s.file_hdl_divmod_proof),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_hierarchy_builder.typort'),
+                a.encode(s.file_hdl_hierarchy_builder),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_hierarchy_core.typort'),
+                a.encode(s.file_hdl_hierarchy_core),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_inline_hierarchy.typort'),
+                a.encode(s.file_hdl_inline_hierarchy),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_module_proof.typort'),
+                a.encode(s.file_hdl_module_proof),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_param_adder.typort'),
+                a.encode(s.file_hdl_param_adder),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_print_fix.typort'),
+                a.encode(s.file_hdl_print_fix),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_ripple_adder.typort'),
+                a.encode(s.file_hdl_ripple_adder),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_shift_proof.typort'),
+                a.encode(s.file_hdl_shift_proof),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_sint_extras.typort'),
+                a.encode(s.file_hdl_sint_extras),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_sint_ops.typort'),
+                a.encode(s.file_hdl_sint_ops),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_sint_proof.typort'),
+                a.encode(s.file_hdl_sint_proof),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_typed_core.typort'),
+                a.encode(s.file_hdl_typed_core),
+                { create: !0, overwrite: !0 }
+              ),
+              this.writeFile(
+                n.Uri.parse('memfs:/sample-folder/hdl_uint_more.typort'),
+                a.encode(s.file_hdl_uint_more),
+                { create: !0, overwrite: !0 }
               );
+
 
           }
           stat(t) {
@@ -2240,10 +2326,17 @@ println(moduleTreeVL(bundleNestedMasterSlave.create.tree))
 //     trans   — transitivity of equality
 //     symm    — symmetry of equality
 //     cong    — congruence (apply a function to both sides)
+//     cong2   — two-argument congruence (used for the addition lemmas)
 //     calc    — chaining syntax for equality steps (expands to trans)
 // No tactic automation, no automation of any kind: every
 // arithmetic fact about Nat is either a prelude lemma or is
 // proved here by hand with pattern matching.
+//
+// Proof outline:
+//   * full_adder_ok checks the one-bit full adder for all 8 inputs.
+//   * vec_step is one generic induction step: it doubles the tail's
+//     induction hypothesis and plugs in full_adder_ok for the new head.
+//   * to_nat_snoc is proved for an arbitrary head bit (no Boolean split).
 //
 // What is proved:
 //   vec_adder_correct : to_nat(sum) + 2^n * carry = to_nat(a) + to_nat(b) + ci
@@ -2300,119 +2393,124 @@ def vec_adder[len: Nat](ci: Boolean, a: Vec[Boolean] len, b: Vec[Boolean] len): 
     }
 
 // ============================================================
-// 2. Arithmetic lemmas (all proved by pattern matching)
+// 2. Generic arithmetic lemmas
 // ============================================================
 
-// add_right_eq: a = b → a + c = b + c (congruence on the right operand)
-def add_right_eq(a: Nat, b: Nat, c: Nat, h: Eq a b): Eq (a + c) (b + c) =
-    match c {
-        case zero =>
-            let r: Eq (a + 0) (b + 0) = calc {
-                a + 0 = a by add_zero_right(a)
-                a = b by h
-                b = b + 0 by symm(add_zero_right(b))
-            };
-            r
-        case succ(k) => let ih = add_right_eq(a, b, k, h);
-            calc {
-                a + succ(k) = succ(a + k) by add_succ_right(a, k)
-                succ(a + k) = succ(b + k) by cong_succ(ih)
-                succ(b + k) = b + succ(k) by symm(add_succ_right(b, k))
-            }
-    }
+// add_right_eq: a = b → a + c = b + c — congruence on the right addend.
+// add_left_eq:  a = b → c + a = c + b — congruence on the left addend.
+// Both are one-line instances of the prelude's two-argument congruence.
+def add_right_eq[a: Nat, b: Nat, c: Nat](h: Eq a b): Eq (a + c) (b + c) =
+    cong2 nat_add h rfl
 
-// add_left_eq: a = b → c + a = c + b (congruence on the left operand, via add_comm)
-def add_left_eq(a: Nat, b: Nat, c: Nat, h: Eq a b): Eq (c + a) (c + b) =
+def add_left_eq[a: Nat, b: Nat, c: Nat](h: Eq a b): Eq (c + a) (c + b) =
+    cong2 nat_add rfl h
+
+// add_swap: (x+y)+z = (x+z)+y — swap the last two addends.
+def add_swap(x: Nat, y: Nat, z: Nat): Eq ((x + y) + z) ((x + z) + y) =
     calc {
-        c + a = a + c by add_comm(c, a)
-        a + c = b + c by add_right_eq(a, b, c, h)
-        b + c = c + b by symm(add_comm(c, b))
+        (x + y) + z = x + (y + z) by add_assoc(x, y, z)
+        x + (y + z) = x + (z + y) by add_left_eq(add_comm(y, z))
+        x + (z + y) = (x + z) + y by symm(add_assoc(x, z, y))
     }
 
-// double_distrib: double(x + y) = double(x) + double(y)
-// double(n) is defined as n + n, so this is a chain of assoc/comm rewrites.
+// add_medial: (x+y)+(z+w) = (x+z)+(y+w) — swap the two middle addends.
+def add_medial(x: Nat, y: Nat, z: Nat, w: Nat):
+    Eq ((x + y) + (z + w)) ((x + z) + (y + w)) =
+    calc {
+        (x + y) + (z + w) = ((x + y) + z) + w by symm(add_assoc(x + y, z, w))
+        ((x + y) + z) + w = ((x + z) + y) + w by add_right_eq(add_swap(x, y, z))
+        ((x + z) + y) + w = (x + z) + (y + w) by add_assoc(x + z, y, w)
+    }
+
+// double_distrib: double(x + y) = double(x) + double(y).
+// double(n) is n + n, so this is the medial law at (x, y, x, y).
 def double_distrib(x: Nat, y: Nat): Eq (double(x + y)) (double(x) + double(y)) =
-    calc {
-        double(x + y) = ((x + y) + x) + y by symm(add_assoc(x + y, x, y))
-        ((x + y) + x) + y = (x + (y + x)) + y by add_right_eq((x + y) + x, x + (y + x), y, add_assoc(x, y, x))
-        (x + (y + x)) + y = (x + (x + y)) + y by add_right_eq(x + (y + x), x + (x + y), y, add_left_eq(y + x, x + y, x, add_comm(y, x)))
-        (x + (x + y)) + y = ((x + x) + y) + y by add_right_eq(x + (x + y), (x + x) + y, y, symm(add_assoc(x, x, y)))
-        ((x + x) + y) + y = (x + x) + (y + y) by add_assoc(x + x, y, y)
-    }
+    add_medial(x, y, x, y)
 
-// double_mul: double(x) * z = double(x * z) — by induction on z
+// double_mul: double(x) * z = double(x * z) — push the doubling through *.
 def double_mul(x: Nat, z: Nat): Eq(double(x)*z, double(x*z)) =
-    match z {
-        case zero => rfl
-        case succ(n) => let ih = double_mul(x, n);
-            calc {
-                double(x) + double(x)*n = double(x) + double(x*n) by add_left_eq(double(x)*n, double(x*n), double(x), ih)
-                double(x) + double(x*n) = double(x + x*n) by symm(double_distrib(x, x*n))
-            }
+    calc {
+        double(x) * z = z * (x + x) by mul_comm(double(x), z)
+        z * (x + x) = z * x + z * x by mul_distrib_left(z, x, x)
+        z * x + z * x = x * z + x * z by cong2 nat_add (mul_comm(z, x)) (mul_comm(z, x))
     }
 
-// ps_mul: double(pow2(m)) * z = double(pow2(m) * z) — instance of double_mul
-// ("ps" = pow2-scaled: shifts the carry bit into the next column)
-def ps_mul(m: Nat, z: Nat): Eq(double(pow2(m))*z, double(pow2(m)*z)) =
-    double_mul(pow2(m), z)
+// The one-bit full adder: sum + 2*carry = a + b + ci, checked for all 8 inputs.
+def full_adder_ok(ci: Boolean, a: Boolean, b: Boolean):
+    Eq(bool_to_nat(full_adder(ci, a, b)._1) + double(bool_to_nat(full_adder(ci, a, b)._2)),
+       bool_to_nat(a) + bool_to_nat(b) + bool_to_nat(ci)) =
+    match (ci, a, b) {
+        case (false, false, false) => rfl
+        case (false, false, true) => rfl
+        case (false, true, false) => rfl
+        case (false, true, true) => rfl
+        case (true, false, false) => rfl
+        case (true, false, true) => rfl
+        case (true, true, false) => rfl
+        case (true, true, true) => rfl
+    }
 
-// add_succ_succ: (a+1) + (b+1) = a + b + 2 (the "+2" of two incremented halves)
-def add_succ_succ(a: Nat, b: Nat): Eq((a+1)+(b+1), a+b+2) = add_succ_left(a, b + 1)
-
-// double_add_one: double(x + y + 1) = double(x) + double(y) + 2
-// (carrying a 1 through a doubled column produces a 2)
-def double_add_one(x: Nat, y: Nat): Eq(double(x + y + 1), double(x) + double(y) + 2) =
-    trans(double_distrib(x + y, 1), add_right_eq(double(x + y), double(x) + double(y), 2, double_distrib(x, y)))
-
-// rearrange2_r: a + (b+1) + 1 = a + b + 2 — the carried 2 sits on the right
-def rearrange2_r(a: Nat, b: Nat): Eq(a + (b + 1) + 1, a + b + 2) = rfl
-
-// rearrange3_r: (a+1) + b + 1 = a + b + 2 — the carried 2 sits in the middle
-def rearrange3_r(a: Nat, b: Nat): Eq((a + 1) + b + 1, a + b + 2) = cong_succ(add_succ_left(a, b))
-
-// -------------------------------------------------------------------
-// Factored adder-step lemmas
-//
-// In vec_adder_correct the induction hypothesis has the shape
-//     sum_x + pow2(m) * carry_s = result_r
-// ("the sub-adder's sum plus the shifted carry-out equals the sub-sums"),
-// and the head column either doubles the sum (bit 0) or doubles-and-
-// increments it (bit 1). The three lemmas below push this shape
-// through one doubling step, keeping the proofs of the 8 cases short.
-// -------------------------------------------------------------------
-
-// add1_left: (a + b) + 1 = (a + 1) + b — moving the "+1" onto the left operand
-def add1_left(a: Nat, b: Nat): Eq ((a + b) + 1) ((a + 1) + b) = symm(add_succ_left(a, b))
-
-// double_step: if sum_x + pow2(m)*carry_s = result_r
-//   then double(sum_x) + double(pow2(m))*carry_s = double(result_r)
-// (sum bit = 0 ⇒ the next column is simply twice the current one)
-def double_step(m: Nat, sum_x: Nat, carry_s: Nat, result_r: Nat, h: Eq (sum_x + pow2(m) * carry_s) result_r):
+// double_step: double the induction hypothesis without changing its meaning.
+def double_step(m: Nat, sum_x: Nat, carry_s: Nat, result_r: Nat,
+                h: Eq (sum_x + pow2(m) * carry_s) result_r):
     Eq (double(sum_x) + double(pow2(m)) * carry_s) (double(result_r)) =
     calc {
-        double(sum_x) + double(pow2(m)) * carry_s = double(sum_x) + double(pow2(m) * carry_s) by add_left_eq(double(pow2(m)) * carry_s, double(pow2(m) * carry_s), double(sum_x), ps_mul(m, carry_s))
+        double(sum_x) + double(pow2(m)) * carry_s = double(sum_x) + double(pow2(m) * carry_s) by add_left_eq(double_mul(pow2(m), carry_s))
         double(sum_x) + double(pow2(m) * carry_s) = double(sum_x + pow2(m) * carry_s) by symm(double_distrib(sum_x, pow2(m) * carry_s))
         double(sum_x + pow2(m) * carry_s) = double(result_r) by cong(double, h)
     }
 
-// add1_step: if sum_x + pow2(m)*carry_s = result_r
-//   then (double(sum_x)+1) + double(pow2(m))*carry_s = double(result_r) + 1
-// (sum bit = 1 ⇒ the next column is twice the current one, plus one)
-def add1_step(m: Nat, sum_x: Nat, carry_s: Nat, result_r: Nat, h: Eq (sum_x + pow2(m) * carry_s) result_r):
-    Eq ((double(sum_x) + 1) + double(pow2(m)) * carry_s) (double(result_r) + 1) =
+// double_step_s: the same, with an arbitrary sum bit added to the left side.
+def double_step_s(m: Nat, sum_x: Nat, carry_s: Nat, result_r: Nat, s: Nat,
+                  h: Eq (sum_x + pow2(m) * carry_s) result_r):
+    Eq ((double(sum_x) + s) + double(pow2(m)) * carry_s) (double(result_r) + s) =
     calc {
-        (double(sum_x) + 1) + double(pow2(m)) * carry_s = (double(sum_x) + double(pow2(m)) * carry_s) + 1 by symm(add1_left(double(sum_x), double(pow2(m)) * carry_s))
-        (double(sum_x) + double(pow2(m)) * carry_s) + 1 = double(result_r) + 1 by add_right_eq(double(sum_x) + double(pow2(m)) * carry_s, double(result_r), 1, double_step(m, sum_x, carry_s, result_r, h))
+        (double(sum_x) + s) + double(pow2(m)) * carry_s = (double(sum_x) + double(pow2(m)) * carry_s) + s by add_swap(double(sum_x), s, double(pow2(m)) * carry_s)
+        (double(sum_x) + double(pow2(m)) * carry_s) + s = double(result_r) + s by add_right_eq(double_step(m, sum_x, carry_s, result_r, h))
     }
 
-// add1_step2: like add1_step, but the target is written as the sum of
-// the two halves plus one — the "sum bit = 1, no extra carry" column shape.
-def add1_step2(m: Nat, sum_x: Nat, carry_s: Nat, nat_a: Nat, nat_b: Nat, ih: Eq (sum_x + pow2(m) * carry_s) (nat_a + nat_b)):
-    Eq ((double(sum_x) + 1) + double(pow2(m)) * carry_s) ((double(nat_a) + double(nat_b)) + 1) =
+// column_plug: use the one-bit identity on the head column.
+def column_plug(nat_a: Nat, nat_b: Nat, bit_a: Nat, bit_b: Nat, bit_c: Nat, carry_o: Nat, sum_bit: Nat,
+                bit: Eq (sum_bit + double(carry_o)) (bit_a + bit_b + bit_c)):
+    Eq(double(nat_a + nat_b + carry_o) + sum_bit,
+       (double(nat_a) + double(nat_b)) + (bit_a + bit_b + bit_c)) =
     calc {
-        (double(sum_x) + 1) + double(pow2(m)) * carry_s = double(nat_a + nat_b) + 1 by add1_step(m, sum_x, carry_s, nat_a + nat_b, ih)
-        double(nat_a + nat_b) + 1 = (double(nat_a) + double(nat_b)) + 1 by add_right_eq(double(nat_a + nat_b), double(nat_a) + double(nat_b), 1, double_distrib(nat_a, nat_b))
+        double(nat_a + nat_b + carry_o) + sum_bit = (double(nat_a + nat_b) + double(carry_o)) + sum_bit by add_right_eq(double_distrib(nat_a + nat_b, carry_o))
+        (double(nat_a + nat_b) + double(carry_o)) + sum_bit = double(nat_a + nat_b) + (double(carry_o) + sum_bit) by add_assoc(double(nat_a + nat_b), double(carry_o), sum_bit)
+        double(nat_a + nat_b) + (double(carry_o) + sum_bit) = double(nat_a + nat_b) + (sum_bit + double(carry_o)) by add_left_eq(add_comm(double(carry_o), sum_bit))
+        double(nat_a + nat_b) + (sum_bit + double(carry_o)) = double(nat_a + nat_b) + (bit_a + bit_b + bit_c) by add_left_eq(bit)
+        double(nat_a + nat_b) + (bit_a + bit_b + bit_c) = (double(nat_a) + double(nat_b)) + (bit_a + bit_b + bit_c) by add_right_eq(double_distrib(nat_a, nat_b))
     }
+
+// column_regroup: reassociate the right-hand side into the goal's shape:
+//   (double(a) + double(b)) + (x + y + z) = (double(a) + x) + (double(b) + y) + z.
+def column_regroup(nat_a: Nat, nat_b: Nat, bit_a: Nat, bit_b: Nat, bit_c: Nat):
+    Eq((double(nat_a) + double(nat_b)) + (bit_a + bit_b + bit_c),
+       (double(nat_a) + bit_a) + (double(nat_b) + bit_b) + bit_c) =
+    calc {
+        (double(nat_a) + double(nat_b)) + (bit_a + bit_b + bit_c) = ((double(nat_a) + double(nat_b)) + (bit_a + bit_b)) + bit_c by symm(add_assoc(double(nat_a) + double(nat_b), bit_a + bit_b, bit_c))
+        ((double(nat_a) + double(nat_b)) + (bit_a + bit_b)) + bit_c = (((double(nat_a) + double(nat_b)) + bit_a) + bit_b) + bit_c by add_right_eq(symm(add_assoc(double(nat_a) + double(nat_b), bit_a, bit_b)))
+        (((double(nat_a) + double(nat_b)) + bit_a) + bit_b) + bit_c = (((double(nat_a) + bit_a) + double(nat_b)) + bit_b) + bit_c by add_right_eq(add_right_eq(add_swap(double(nat_a), double(nat_b), bit_a)))
+        (((double(nat_a) + bit_a) + double(nat_b)) + bit_b) + bit_c = ((double(nat_a) + bit_a) + (double(nat_b) + bit_b)) + bit_c by cong2 nat_add (add_assoc(double(nat_a) + bit_a, double(nat_b), bit_b)) (refl(bit_c))
+    }
+
+// column_step: column_plug followed by column_regroup.
+def column_step(nat_a: Nat, nat_b: Nat, bit_a: Nat, bit_b: Nat, bit_c: Nat, carry_o: Nat, sum_bit: Nat,
+                bit: Eq (sum_bit + double(carry_o)) (bit_a + bit_b + bit_c)):
+    Eq(double(nat_a + nat_b + carry_o) + sum_bit,
+       (double(nat_a) + bit_a) + (double(nat_b) + bit_b) + bit_c) =
+    trans(column_plug(nat_a, nat_b, bit_a, bit_b, bit_c, carry_o, sum_bit, bit), column_regroup(nat_a, nat_b, bit_a, bit_b, bit_c))
+
+// vec_step: one induction step of vec_adder_correct — combine the tail's
+// induction hypothesis ih with the one-bit identity bit for the new head.
+def vec_step(m: Nat, sum_x: Nat, carry_s: Nat, nat_a: Nat, nat_b: Nat, carry_o: Nat,
+             sum_bit: Nat, bit_a: Nat, bit_b: Nat, bit_c: Nat,
+             ih: Eq (sum_x + pow2(m) * carry_s) (nat_a + nat_b + carry_o),
+             bit: Eq (sum_bit + double(carry_o)) (bit_a + bit_b + bit_c)):
+    Eq((double(sum_x) + sum_bit) + double(pow2(m)) * carry_s,
+       (double(nat_a) + bit_a) + (double(nat_b) + bit_b) + bit_c) =
+    trans(double_step_s(m, sum_x, carry_s, nat_a + nat_b + carry_o, sum_bit, ih),
+          column_step(nat_a, nat_b, bit_a, bit_b, bit_c, carry_o, sum_bit, bit))
 
 // ============================================================
 // 3. snoc & vec_add: appending the final carry bit
@@ -2425,9 +2523,8 @@ def snoc[len: Nat](v: Vec[Boolean] len, x: Boolean): Vec[Boolean] (succ(len)) =
         case cons(y, ys) => cons(y, snoc(ys, x))
     }
 
-// vec_add(a, b) = full (len+1)-bit sum of two len-bit numbers:
-// the ripple-carry adder with no input carry, and the final carry-out
-// snoc'd as the most significant bit.
+// vec_add(a, b) = full (len+1)-bit sum: the ripple-carry adder with no input
+// carry, and the final carry-out snoc'd as the most significant bit.
 def vec_add[len: Nat](a: Vec[Boolean] len, b: Vec[Boolean] len): Vec[Boolean] (succ(len)) =
     snoc(vec_adder(false, a, b)._1, vec_adder(false, a, b)._2)
 
@@ -2438,22 +2535,12 @@ def vec_add[len: Nat](a: Vec[Boolean] len, b: Vec[Boolean] len): Vec[Boolean] (s
 // vec_adder_correct: the ripple-carry adder computes the real sum:
 //   to_nat(sum) + pow2(n) * carry = to_nat(a) + to_nat(b) + bool_to_nat(ci)
 //
-// Proof strategy — induction on n, then case analysis on the
-// 2^3 = 8 combinations of (ci, abit, bbit) at the head column:
-//
-//   * The head full adder's sum bit chooses the column shape:
-//       sum = 0  ->  s1 = double(sum_x) + carry_weight       (double_step)
-//       sum = 1  ->  s2 = (double(sum_x) + 1) + carry_weight (add1_step)
-//     where carry_weight = double(pow2(m)) * carry_s, and the
-//     induction hypothesis ih : sum_x + pow2(m)*carry_s = nat_a + nat_b
-//     is plugged in as the result_r.
-//   * The head adder's carry-out co becomes the input carry of the
-//     sub-adder, i.e. it is already inside sum_x / carry_s — so the
-//     sub-adder correctness (ih) covers the tail automatically.
-//   * On the target side, double(nat_a) + double(nat_b) is rearranged
-//     with the "2 = 1 + 1" lemmas (double_add_one, add_succ_succ,
-//     rearrange2_r, rearrange3_r, add1_left) to match the column shape;
-//     a carry-out of 1 means the next column starts from result_r + 1.
+// Induction on n.  The successor step still matches the three input bits
+// (L13a needs them constructor-shaped to reduce the Boolean gates), but
+// every arm calls the same generic vec_step: double_step_s lifts the tail's
+// induction hypothesis through the doubling and column_step plugs in the
+// head's one-bit identity full_adder_ok(ci, abit, bbit).  The arithmetic is
+// proved once in vec_step, not repeated per case.
 def vec_adder_correct[n: Nat](ci: Boolean, a: Vec[Boolean] n, b: Vec[Boolean] n):
     Eq(to_nat(vec_adder(ci, a, b)._1) + pow2(n) * bool_to_nat(vec_adder(ci, a, b)._2),
        to_nat(a) + to_nat(b) + bool_to_nat(ci)) =
@@ -2466,84 +2553,31 @@ def vec_adder_correct[n: Nat](ci: Boolean, a: Vec[Boolean] n, b: Vec[Boolean] n)
         }
         case succ(m) => match (a, b) {
             case (cons(abit, arest), cons(bbit, brest)) =>
-                let (nat_a, nat_b) = (to_nat(arest), to_nat(brest));
-                let result_r = nat_a + nat_b;
-                let (double_a, double_b) = (double(nat_a), double(nat_b));
                 let co = full_adder(ci, abit, bbit)._2;
-                let (sum_x, carry_s) = (to_nat(vec_adder(co, arest, brest)._1), bool_to_nat(vec_adder(co, arest, brest)._2));
+                let sum_bit = full_adder(ci, abit, bbit)._1;
+                let nat_a = to_nat(arest);
+                let nat_b = to_nat(brest);
+                let sum_x = to_nat(vec_adder(co, arest, brest)._1);
+                let carry_s = bool_to_nat(vec_adder(co, arest, brest)._2);
                 let ih = vec_adder_correct(co, arest, brest);
-                let carry_weight = double(pow2(m)) * carry_s;
-                let s1 = double(sum_x) + carry_weight;
-                let s2 = (double(sum_x) + 1) + carry_weight;
                 match (ci, abit, bbit) {
-                    // (F,F,F): sum=0, co=0 — plain doubling, both halves unchanged
-                    case (false, false, false) =>
-                        let ret: Eq(s1, double_a + double_b) =
-                            calc {
-                                double(sum_x) + double(pow2(m)) * carry_s = double(nat_a + nat_b) by double_step(m, sum_x, carry_s, result_r, ih)
-                                double(nat_a + nat_b) = double(nat_a) + double(nat_b) by double_distrib(nat_a, nat_b)
-                            };
-                        ret
-                    // (F,F,T): sum=1, co=0 — the +1 lands on the right half
-                    case (false, false, true) =>
-                        let ret: Eq(s2, double_a + (double_b + 1)) =
-                            calc {
-                                (double(sum_x) + 1) + double(pow2(m)) * carry_s = (double(nat_a) + double(nat_b)) + 1 by add1_step2(m, sum_x, carry_s, nat_a, nat_b, ih)
-                                (double(nat_a) + double(nat_b)) + 1 = double(nat_a) + (double(nat_b) + 1) by add_assoc(double_a, double_b, 1)
-                            };
-                        ret
-                    // (F,T,F): sum=1, co=0 — the +1 lands on the left half
-                    case (false, true, false) =>
-                        let ret: Eq(s2, (double_a + 1) + double_b) =
-                            calc {
-                                (double(sum_x) + 1) + double(pow2(m)) * carry_s = (double(nat_a) + double(nat_b)) + 1 by add1_step2(m, sum_x, carry_s, nat_a, nat_b, ih)
-                                (double(nat_a) + double(nat_b)) + 1 = (double(nat_a) + 1) + double(nat_b) by add1_left(double_a, double_b)
-                            };
-                        ret
-                    // (F,T,T): sum=0, co=1 — both +1s merge into +2, carried one column up
-                    case (false, true, true) =>
-                        let ret: Eq(s1, (double_a + 1) + (double_b + 1)) =
-                            calc {
-                                double(sum_x) + double(pow2(m)) * carry_s = double(result_r + 1) by double_step(m, sum_x, carry_s, result_r + 1, ih)
-                                double(nat_a + nat_b + 1) = double(nat_a) + double(nat_b) + 2 by double_add_one(nat_a, nat_b)
-                                double(nat_a) + double(nat_b) + 2 = (double(nat_a) + 1) + (double(nat_b) + 1) by symm(add_succ_succ(double_a, double_b))
-                            };
-                        ret
-                    // (T,F,F): sum=1, co=0 — the input carry supplies the +1 directly
-                    case (true, false, false) => add1_step2(m, sum_x, carry_s, nat_a, nat_b, ih)
-                    // (T,F,T): sum=0, co=1 — the +1 of ci propagates into the carry
-                    case (true, false, true) =>
-                        let ret: Eq(s1, double_a + (double_b + 1) + 1) =
-                            calc {
-                                double(sum_x) + double(pow2(m)) * carry_s = double(result_r + 1) by double_step(m, sum_x, carry_s, result_r + 1, ih)
-                                double(nat_a + nat_b + 1) = double(nat_a) + double(nat_b) + 2 by double_add_one(nat_a, nat_b)
-                                double(nat_a) + double(nat_b) + 2 = double(nat_a) + (double(nat_b) + 1) + 1 by symm(rearrange2_r(double_a, double_b))
-                            };
-                        ret
-                    // (T,T,F): sum=0, co=1 — same, with the carried 2 in the middle
-                    case (true, true, false) =>
-                        let ret: Eq(s1, (double_a + 1) + double_b + 1) =
-                            calc {
-                                double(sum_x) + double(pow2(m)) * carry_s = double(result_r + 1) by double_step(m, sum_x, carry_s, result_r + 1, ih)
-                                double(nat_a + nat_b + 1) = double(nat_a) + double(nat_b) + 2 by double_add_one(nat_a, nat_b)
-                                double(nat_a) + double(nat_b) + 2 = (double(nat_a) + 1) + double(nat_b) + 1 by symm(rearrange3_r(double_a, double_b))
-                            };
-                        ret
-                    // (T,T,T): sum=1, co=1 — both +1s and the carry: +2 shifted up, +1 kept
-                    case (true, true, true) =>
-                        let ret: Eq(s2, ((double_a + 1) + (double_b + 1)) + 1) =
-                            calc {
-                                (double(sum_x) + 1) + double(pow2(m)) * carry_s = double(result_r + 1) + 1 by add1_step(m, sum_x, carry_s, result_r + 1, ih)
-                                double(nat_a + nat_b + 1) + 1 = ((double(nat_a) + 1) + (double(nat_b) + 1)) + 1 by add_right_eq(double(nat_a + nat_b + 1), (double_a + 1) + (double_b + 1), 1, trans(double_add_one(nat_a, nat_b), symm(add_succ_succ(double_a, double_b))))
-                            };
-                        ret
+                    case (false, false, false) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat(co), bool_to_nat(sum_bit), bool_to_nat(abit), bool_to_nat(bbit), bool_to_nat(ci), ih, full_adder_ok(ci, abit, bbit))
+                    case (false, false, true) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat(co), bool_to_nat(sum_bit), bool_to_nat(abit), bool_to_nat(bbit), bool_to_nat(ci), ih, full_adder_ok(ci, abit, bbit))
+                    case (false, true, false) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat(co), bool_to_nat(sum_bit), bool_to_nat(abit), bool_to_nat(bbit), bool_to_nat(ci), ih, full_adder_ok(ci, abit, bbit))
+                    case (false, true, true) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat(co), bool_to_nat(sum_bit), bool_to_nat(abit), bool_to_nat(bbit), bool_to_nat(ci), ih, full_adder_ok(ci, abit, bbit))
+                    case (true, false, false) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat(co), bool_to_nat(sum_bit), bool_to_nat(abit), bool_to_nat(bbit), bool_to_nat(ci), ih, full_adder_ok(ci, abit, bbit))
+                    case (true, false, true) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat(co), bool_to_nat(sum_bit), bool_to_nat(abit), bool_to_nat(bbit), bool_to_nat(ci), ih, full_adder_ok(ci, abit, bbit))
+                    case (true, true, false) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat(co), bool_to_nat(sum_bit), bool_to_nat(abit), bool_to_nat(bbit), bool_to_nat(ci), ih, full_adder_ok(ci, abit, bbit))
+                    case (true, true, true) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat(co), bool_to_nat(sum_bit), bool_to_nat(abit), bool_to_nat(bbit), bool_to_nat(ci), ih, full_adder_ok(ci, abit, bbit))
                 }
         }
     }
 
 // to_nat_snoc: appending a bit at the MSB side gives it weight 2^len:
 //   to_nat(snoc(v, x)) = to_nat(v) + pow2(len) * bool_to_nat(x)
-// Proved by induction on len, with the head bit deciding double vs double+1.
+// The successor case is proved for an arbitrary head bit b and appended
+// bit x (no 4-way Boolean split): rewrite with the induction hypothesis,
+// pull the doubling out of the addition, then rotate the last addend.
 def to_nat_snoc[len: Nat](v: Vec[Boolean] len, x: Boolean):
     Eq(to_nat(snoc(v, x)), to_nat(v) + pow2(len) * bool_to_nat(x)) =
     match len {
@@ -2551,34 +2585,21 @@ def to_nat_snoc[len: Nat](v: Vec[Boolean] len, x: Boolean):
             case (nil, false) => rfl
             case (nil, true) => rfl
         }
-        case succ(k) => match (v, x) {
-            // head bit 0: snoc stays inside the doubled tail
-            case (cons(false, ys), false) =>
-                cong(double, to_nat_snoc(ys, false))
-            // head bit 0, appended bit 1: the weight 2^(k+1) is the doubled tail
-            case (cons(false, ys), true) =>
-                let r: Eq (double(to_nat(snoc(ys, true)))) (double(to_nat(ys)) + double(pow2(k))) = calc {
-                    double(to_nat(snoc(ys, true))) = double(to_nat(ys) + pow2(k) * bool_to_nat(true)) by cong(double, to_nat_snoc(ys, true))
-                    double(to_nat(ys) + pow2(k) * bool_to_nat(true)) = double(to_nat(ys)) + double(pow2(k)) by double_distrib(to_nat(ys), pow2(k))
-                };
-                r
-            // head bit 1, appended bit 0: double + 1
-            case (cons(true, ys), false) =>
-                cong_succ(cong(double, to_nat_snoc(ys, false)))
-            // head bit 1, appended bit 1: (2*tail + 1) + 2^(k+1) = 2*(tail + 2^k) + 1
-            case (cons(true, ys), true) =>
+        case succ(k) => match v {
+            case cons(b, ys) =>
                 calc {
-                    succ(double(to_nat(snoc(ys, true)))) = succ(double(to_nat(ys) + pow2(k) * bool_to_nat(true))) by cong_succ(cong(double, to_nat_snoc(ys, true)))
-                    double(to_nat(ys) + pow2(k)) + 1 = (double(to_nat(ys)) + 1) + double(pow2(k)) by symm(add1_step(k, to_nat(ys), 1, to_nat(ys) + pow2(k), rfl))
+                    double(to_nat(snoc(ys, x))) + bool_to_nat(b) = double(to_nat(ys) + pow2(k) * bool_to_nat(x)) + bool_to_nat(b) by cong2 nat_add (cong(double, to_nat_snoc(ys, x))) rfl
+                    double(to_nat(ys) + pow2(k) * bool_to_nat(x)) + bool_to_nat(b) = (double(to_nat(ys)) + double(pow2(k) * bool_to_nat(x))) + bool_to_nat(b) by add_right_eq(double_distrib(to_nat(ys), pow2(k) * bool_to_nat(x)))
+                    (double(to_nat(ys)) + double(pow2(k) * bool_to_nat(x))) + bool_to_nat(b) = (double(to_nat(ys)) + double(pow2(k)) * bool_to_nat(x)) + bool_to_nat(b) by add_right_eq(add_left_eq(symm(double_mul(pow2(k), bool_to_nat(x)))))
+                    (double(to_nat(ys)) + double(pow2(k)) * bool_to_nat(x)) + bool_to_nat(b) = (double(to_nat(ys)) + bool_to_nat(b)) + double(pow2(k)) * bool_to_nat(x) by add_swap(double(to_nat(ys)), double(pow2(k)) * bool_to_nat(x), bool_to_nat(b))
                 }
         }
     }
 
 // vec_add_correct: the full-width adder is correct:
 //   to_nat(vec_add(a, b)) = to_nat(a) + to_nat(b)
-// i.e. vec_add's (len+1)-bit result evaluates to the exact sum.
-// Proof: to_nat_snoc (the appended carry has weight 2^len) followed
-// by vec_adder_correct with ci = false.
+// to_nat_snoc puts the final carry at weight 2^len, then vec_adder_correct
+// applies with ci = false.
 def vec_add_correct[len: Nat](a: Vec[Boolean] len, b: Vec[Boolean] len):
     Eq(to_nat(vec_add(a, b)), to_nat(a) + to_nat(b)) =
     calc {
@@ -2598,7 +2619,6 @@ println(vec_adder_correct(true, nil, nil))
 println(vec_add_correct(cons(true, cons(false, nil)), cons(true, cons(true, nil))))
 
 println("=== adder_proof.typort loaded ===")
-
 `
           ),
                     (e.file_hdl_12_memory =
@@ -4401,6 +4421,3772 @@ module vecFillDemo {
 }
 println("=== 28c: Vec fill 工厂 + 批量赋值 ===")
 println(moduleTreeVL(vecFillDemo.create.tree))
+
+`
+          ),
+(e.file_hdl_compose_proof =
+            `
+
+// ============================================================
+// S4 composition rule: verified instance contract -> parent contract.
+//
+// \`Satisfies\` is a function over all CoreEnv, so the whole instance
+// composition is application: give the child's proof the environment the
+// parent's wiring derives for the instance (\`coreInstEnvByName\`).
+// \`instLiftSpec\` names the resulting parent contract and \`composeVerified\`
+// packages it as a Verified parent -- for ANY spec / parent / instance name.
+//
+// composeLeaf -> composeMid -> composeTop is a real builder hierarchy with
+// two nested instances. composeWhen / composeOp read the instance output
+// from a \`when\` branch and as a typed UInt operator input, respectively.
+// ============================================================
+
+// ---------- 1. generic composition helpers ----------
+
+/// Reuse a verified contract at any environment.
+def verifiedUse[spec: CoreSpec](v: Verified[spec], env: CoreEnv): spec v.core env =
+    v.proof env
+
+/// Change of variables for a child contract along a named parent instance:
+/// the parent contract is the child contract at the child environment induced
+/// by the parent's connection table.  Quantifies over every CoreEnv.
+def instLiftSpec(spec: CoreSpec, child: CombCore, inst: String): CoreSpec =
+    parent => env => spec child (coreInstEnvByName parent env inst)
+
+/// Instance-composition proof: a Verified child proves the lifted parent
+/// contract for ANY parent and instance name.  The concrete parent contract is
+/// identified with the lifted spec by reduction (the bridge lemmas below).
+def composeProof[spec: CoreSpec](v: Verified[spec], parent: CombCore, inst: String, env: CoreEnv): instLiftSpec spec v.core inst parent env =
+    verifiedUse v (coreInstEnvByName parent env inst)
+
+/// The composition rule packaged as a Verified parent: its \`core\` is \`parent\`
+/// and its spec is the lifted child contract.
+def composeVerified[spec: CoreSpec](v: Verified[spec], parent: CombCore, inst: String): Verified[instLiftSpec spec v.core inst] =
+    Verified.mk[instLiftSpec spec v.core inst] parent (composeProof v parent inst)
+
+/// \`coreInstOut\`'s \`Some\` match: a child \`coreOut = Some v\` equality makes the
+/// parent's instance-output value equal to v.  This is how the child proof is
+/// consumed inside an arbitrary parent expression (when branch, operator).
+def optionPick[t: HType](o: Option[HVal t]): HVal t = match o {
+    case None => zeroVal t
+    case Some(v) => v
+}
+def optionPickEq[t: HType](o: Option[HVal t], v: HVal t, h: Eq o (Some v)): Eq (optionPick o) v =
+    match h {
+        case refl(a) => rfl
+    }
+
+def isSomeCore(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+/// HVal-level mux matching the evaluator's eMux arm (for rfl contracts).
+def hvalMuxBool[t: HType](c: HVal hBool, a: HVal t, b: HVal t): HVal t =
+    match c {
+        case vBool(cc) => match cc {
+            case true => a
+            case false => b
+        }
+    }
+
+// ---------- 2. leaf: Verified mux2 core ----------
+
+module composeLeaf {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    when sel {
+        y := a
+    } otherwise {
+        y := b
+    }
+}
+def composeLeafBuilt: Option[CombCore] = lowerTopTree(composeLeaf.create.tree)
+def composeLeafCore: CombCore = match composeLeafBuilt {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+def composeLeaf_lowers: Eq (isSomeCore composeLeafBuilt) true = rfl
+
+def leafMuxVal(env: CoreEnv): HVal (hBits 8) =
+    hvalMuxBool[hBits 8] (env hBool "sel") (env (hBits 8) "a") (env (hBits 8) "b")
+
+def LeafMuxContract(core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOut[hBits 8] core env "y") (Some (leafMuxVal env))
+
+def leafSatisfies(env: CoreEnv): LeafMuxContract composeLeafCore env = rfl
+def leafVerified: Verified[LeafMuxContract] = Verified.mk[LeafMuxContract] composeLeafCore leafSatisfies
+
+// ---------- 3. parent: one instance, composed by the generic rule ----------
+
+module composeMid {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    let u = composeLeaf.create
+    u.a := a
+    u.b := b
+    u.sel := sel
+    y := u.y
+}
+def composeMidBuilt: Option[CombCore] = lowerTopTree(composeMid.create.tree)
+def composeMidCore: CombCore = match composeMidBuilt {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+def composeMid_lowers: Eq (isSomeCore composeMidBuilt) true = rfl
+
+/// Leaf Verified lifted through instance \`u\` of composeMid (no new proof).
+def midComposed: Verified[instLiftSpec LeafMuxContract composeLeafCore "u"] =
+    composeVerified leafVerified composeMidCore "u"
+
+/// Definitional bridge: the lifted contract IS the concrete mux contract of
+/// the parent output (a type-valued rfl).
+def midLiftBridge(env: CoreEnv): Eq (instLiftSpec LeafMuxContract composeLeafCore "u" composeMidCore env) (LeafMuxContract composeMidCore env) = rfl
+
+/// The parent contract proof derived from the child Verified.
+def midSatisfies(env: CoreEnv): LeafMuxContract composeMidCore env = midComposed.proof env
+
+/// The parent contract packed as Verified.
+def midVerified: Verified[LeafMuxContract] = Verified.mk[LeafMuxContract] composeMidCore midSatisfies
+
+// ---------- 4. grandparent: two nested instances, same rule again ----------
+
+module composeTop {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    let m = composeMid.create
+    m.a := a
+    m.b := b
+    m.sel := sel
+    y := m.y
+}
+def composeTopBuilt: Option[CombCore] = lowerTopTree(composeTop.create.tree)
+def composeTopCore: CombCore = match composeTopBuilt {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+def composeTop_lowers: Eq (isSomeCore composeTopBuilt) true = rfl
+
+/// Grandparent Verified: composeVerified applied to the mid Verified (whose
+/// spec is itself the lifted leaf spec) through instance \`m\`.
+def topComposed: Verified[instLiftSpec (instLiftSpec LeafMuxContract composeLeafCore "u") composeMidCore "m"] =
+    composeVerified midComposed composeTopCore "m"
+
+def topLiftBridge(env: CoreEnv): Eq (instLiftSpec (instLiftSpec LeafMuxContract composeLeafCore "u") composeMidCore "m" composeTopCore env) (LeafMuxContract composeTopCore env) = rfl
+
+def topSatisfies(env: CoreEnv): LeafMuxContract composeTopCore env = topComposed.proof env
+def topVerified: Verified[LeafMuxContract] = Verified.mk[LeafMuxContract] composeTopCore topSatisfies
+
+// ---------- 5. bonus: child output read in a when branch ----------
+
+module composeWhen {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    input gate = Bool
+    output y = UInt[8]
+    let u = composeLeaf.create
+    u.a := a
+    u.b := b
+    u.sel := sel
+    when gate {
+        y := u.y
+    } otherwise {
+        y := b
+    }
+}
+def composeWhenBuilt: Option[CombCore] = lowerTopTree(composeWhen.create.tree)
+def composeWhenCore: CombCore = match composeWhenBuilt {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+def composeWhen_lowers: Eq (isSomeCore composeWhenBuilt) true = rfl
+
+def whenMuxVal(env: CoreEnv): HVal (hBits 8) =
+    hvalMuxBool[hBits 8] (env hBool "gate") (leafMuxVal env) (env (hBits 8) "b")
+
+def WhenContract(core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOut[hBits 8] core env "y") (Some (whenMuxVal env))
+
+/// Direct rfl form of the when contract (the branch carries eInstOut).
+def whenSatisfiesRfl(env: CoreEnv): WhenContract composeWhenCore env = rfl
+
+/// Child proof lifted to the parent's instance-output value ...
+def whenInstOutEq(env: CoreEnv): Eq (coreInstOut[hBits 8] composeWhenCore env "u" "y") (leafMuxVal env) =
+    optionPickEq[hBits 8] (coreOut[hBits 8] composeLeafCore (coreInstEnvByName composeWhenCore env "u") "y") (leafMuxVal env) (leafSatisfies (coreInstEnvByName composeWhenCore env "u"))
+
+/// ... and substituted into the parent's eMux arm: the parent contract follows
+/// from the child Verified without any new rfl of the child's behaviour.
+def whenSatisfiesViaChild(env: CoreEnv): WhenContract composeWhenCore env =
+    cong (x => Some (hvalMuxBool[hBits 8] (env hBool "gate") x (env (hBits 8) "b"))) (whenInstOutEq env)
+
+def whenVerified: Verified[WhenContract] = Verified.mk[WhenContract] composeWhenCore whenSatisfiesViaChild
+
+// ---------- 6. bonus: child output as a typed UInt operator input (S3-D) ----------
+
+module composeOp {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output sum = UInt[8]
+    let u = composeLeaf.create
+    u.a := a
+    u.b := b
+    u.sel := sel
+    sum := u.y + b
+}
+def composeOpBuilt: Option[CombCore] = lowerTopTree(composeOp.create.tree)
+def composeOpCore: CombCore = match composeOpBuilt {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+def composeOp_lowers: Eq (isSomeCore composeOpBuilt) true = rfl
+
+def opSumVal(env: CoreEnv): HVal (hBits 8) =
+    ubinVal[8] ubAdd (leafMuxVal env) (env (hBits 8) "b")
+
+def OpContract(core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOut[hBits 8] core env "sum") (Some (opSumVal env))
+
+/// Direct rfl form of the operator contract (eUBin over eInstOut).
+def opSatisfiesRfl(env: CoreEnv): OpContract composeOpCore env = rfl
+
+def opInstOutEq(env: CoreEnv): Eq (coreInstOut[hBits 8] composeOpCore env "u" "y") (leafMuxVal env) =
+    optionPickEq[hBits 8] (coreOut[hBits 8] composeLeafCore (coreInstEnvByName composeOpCore env "u") "y") (leafMuxVal env) (leafSatisfies (coreInstEnvByName composeOpCore env "u"))
+
+def opSatisfiesViaChild(env: CoreEnv): OpContract composeOpCore env =
+    cong (x => Some (ubinVal[8] ubAdd x (env (hBits 8) "b"))) (opInstOutEq env)
+
+def opVerified: Verified[OpContract] = Verified.mk[OpContract] composeOpCore opSatisfiesViaChild
+
+println(composeLeaf_lowers)
+println(composeMid_lowers)
+println(composeTop_lowers)
+println(composeWhen_lowers)
+println(composeOp_lowers)
+println("compose proof ok")
+
+`
+          ),
+(e.file_hdl_contract_proof =
+            `
+
+// ============================================================
+// S3-A: Satisfies / Verified contracts for real combinational cores.
+// Contracts quantify over EVERY CoreEnv (not just concrete inputs).
+// ============================================================
+
+def builtIsSome(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+/// HVal-level mux matching the evaluator's eMux arm shape (for rfl contracts).
+def hvalMuxBool[t: HType](c: HVal hBool, a: HVal t, b: HVal t): HVal t =
+    match c {
+        case vBool(cc) => match cc {
+            case true => a
+            case false => b
+        }
+    }
+
+// ---- contract 1: UInt[8] mux2 ----
+
+module contractMux2 {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    when sel {
+        y := a
+    } otherwise {
+        y := b
+    }
+}
+
+def mux2Built: Option[CombCore] = lowerTopTree(contractMux2.create.tree)
+def mux2Core: CombCore = match mux2Built {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+def mux2_lowers: Eq (builtIsSome mux2Built) true = rfl
+
+def Mux2Contract(core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOut[hBits 8] core env "y") (Some (hvalMuxBool[hBits 8] (env hBool "sel") (env (hBits 8) "a") (env (hBits 8) "b")))
+
+def mux2Satisfies(env: CoreEnv): Mux2Contract mux2Core env = rfl
+
+def mux2Verified: Verified[Mux2Contract] =
+    Verified.mk[Mux2Contract] mux2Core mux2Satisfies
+
+/// Downstream use: from any Verified[spec], every environment gives the contract.
+def verifiedProofUse[spec: CoreSpec](v: Verified[spec], env: CoreEnv): spec v.core env = v.proof env
+
+// ---- contract 2: UInt[8] arithmetic + bitwise + comparison (three outputs) ----
+
+module contractArith8 {
+    input a = UInt[8]
+    input b = UInt[8]
+    output y = UInt[8]
+    output an = UInt[8]
+    output lt = Bool
+    y := a + b
+    an := a & b
+    lt := a < b
+}
+
+def arith8Built: Option[CombCore] = lowerTopTree(contractArith8.create.tree)
+def arith8Core: CombCore = match arith8Built {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+def arith8_lowers: Eq (builtIsSome arith8Built) true = rfl
+
+def Arith8Y(core: CombCore, env: CoreEnv): Type 0 = Eq (coreOut[hBits 8] core env "y") (Some (ubinVal[8] ubAdd (env (hBits 8) "a") (env (hBits 8) "b")))
+def Arith8An(core: CombCore, env: CoreEnv): Type 0 = Eq (coreOut[hBits 8] core env "an") (Some (ubinVal[8] ubAnd (env (hBits 8) "a") (env (hBits 8) "b")))
+def Arith8Lt(core: CombCore, env: CoreEnv): Type 0 = Eq (coreOut[hBool] core env "lt") (Some (vBool (ucmpVal[8] ucLt (env (hBits 8) "a") (env (hBits 8) "b"))))
+
+def Arith8Contract(core: CombCore, env: CoreEnv): Type 0 = Tuple3[Arith8Y core env, Arith8An core env, Arith8Lt core env]
+
+def arith8Satisfies(env: CoreEnv): Arith8Contract arith8Core env = (rfl, rfl, rfl)
+
+def arith8Verified: Verified[Arith8Contract] =
+    Verified.mk[Arith8Contract] arith8Core arith8Satisfies
+
+
+println(mux2_lowers)
+println(arith8_lowers)
+println("contract: Verified mux2 + arith8")
+
+`
+          ),
+(e.file_hdl_divmod_allwidths =
+            `
+
+// ============================================================
+// UInt / SInt division & remainder — all-width (∀ w) theorems
+// ============================================================
+//
+// Companion to examples/hdl_divmod_proof.typort (4-bit exhaustive table,
+// typed-core lowering and contracts) and docs/hdl-divmod-design.md.
+// Everything here is proved in Typort for an ARBITRARY width \`w\` by
+// structural induction on w (Nat) / the LSB-first bit vectors; nothing is
+// specific to 4 bits and nothing is trusted.
+//
+// Main theorem:
+//   dmwUDivLt : bitsCmp a b = cLt  ==>  udivmodBits a b = (zeros w, a)
+// i.e. if a < b (unsigned) then a/b = 0 and a%b = a for every width w.
+//
+// Supporting chain (all ∀w):
+//   dmwPow2Succ : pow2Nat w = succ (dmwPow2Pred w)  (the fuel is non-zero)
+//   dmwZeroMin  : bitsCmp x (zeros w) = cLt  -> Void  (zero is the minimum)
+//   dmwLtNonzero: bitsCmp a b = cLt -> bitsIsZero b = false
+//   dmwUDivZero / dmwSDivZero / dmwSRemZero : x / 0 = 0, x % 0 = 0 (total)
+//   dmwSdivNonneg / dmwSremNonneg : for non-negative x,y (bitsMsb=false)
+//     the signed operations agree with the unsigned ones (y non-zero)
+//   dmwSDivLtNonneg / dmwSRemLtNonneg : the a<b corollary for SInt
+//
+// Proof machinery (all local, prelude untouched):
+//  * dmwCmpCons / dmwIsZeroBool mirror bitsCmp / bitsIsZero on constructors,
+//    so pattern matching on \`Cmp\` constants needs no case analysis on the
+//    neutral comparison result itself.
+//  * \`match\` only refines a *rigid variable*.  To inspect a computed Cmp
+//    we bind it through a lambda (fresh variable) carrying an explicit
+//    equality; for structural recursion the induction hypothesis is passed
+//    as an argument to the step lemma (dmwZeroMinStep, dmwLtNZStep).
+//  * Rewrites use \`subst\` along propositional equalities (fuel successor
+//    form, bitsIsZero = false, bitsMsb = false, ...).
+//
+// NOTE on surface syntax / L13a: use explicit implicit args (\`pow2Nat[k]\`),
+// write \`Tuple2.mk a b\` instead of the tuple literal in an Eq type
+// annotation, and keep the constructor case order identical to the prelude
+// function you want to unfold against (conversion compares the match
+// branches in order).  \`by\` is a keyword, hence the \`byy\` variable.
+// ============================================================
+
+// ---------- comparison helpers (constructors of Cmp) ----------
+
+def dmwIsLt(c: Cmp): Type 0 = match c {
+    case cLt => Unit
+    case cEq => Void
+    case cGt => Void
+}
+def dmwLtAbsurd(c: Cmp, h: Eq c cLt): dmwIsLt c = subst[Cmp, dmwIsLt] (symm h) unit
+def dmwCmpCons(a0: Boolean, b0: Boolean, c: Cmp): Cmp = match c {
+    case cEq => bitCmp1 a0 b0
+    case cLt => cLt
+    case cGt => cGt
+}
+def dmwIsZeroBool(c: Cmp): Boolean = match c {
+    case cLt => false
+    case cEq => true
+    case cGt => false
+}
+def dmwIsZeroCons(b0: Boolean, c: Cmp): Boolean = dmwIsZeroBool (dmwCmpCons b0 false c)
+def dmwNZProp(c: Cmp): Type 0 = Eq (dmwIsZeroBool c) false
+def dmwBoolIsTrue(b: Boolean): Type 0 = match b {
+    case true => Unit
+    case false => Void
+}
+def dmwTrueNotFalse(h: Eq true false): Void = subst[Boolean, dmwBoolIsTrue] h unit
+
+def dmwZeroMinStep(k: Nat, xs: Vec[Boolean] k, b: Boolean, e: Cmp,
+                   ih: Eq (bitsCmp xs (zeros[k])) cLt -> Void,
+                   hce: Eq e (bitsCmp xs (zeros[k])),
+                   hl: Eq (dmwCmpCons b false e) cLt): Void =
+    match e {
+        case cLt => ih (symm hce)
+        case cEq => match b {
+            case false => dmwLtAbsurd cEq hl
+            case true => dmwLtAbsurd cGt hl
+        }
+        case cGt => dmwLtAbsurd cGt hl
+    }
+
+def dmwZeroMin(w: Nat, x: Vec[Boolean] w, h: Eq (bitsCmp x (zeros[w])) cLt): Void =
+    match w {
+        case zero => match x {
+            case nil => dmwLtAbsurd cEq h
+        }
+        case succ(k) => match x {
+            case cons(b, xs) =>
+                dmwZeroMinStep(k, xs, b, bitsCmp xs (zeros[k]), hh => dmwZeroMin(k, xs, hh), rfl, h)
+        }
+    }
+
+// ---------- bitsIsZero is preserved by cons (needed for the lt -> nonzero step) ----------
+// bitsIsZero bs = false ==> bitsIsZero (cons b0 bs) = false
+def dmwNZsucc(k: Nat, bs: Vec[Boolean] k, b0: Boolean, cc: Cmp, hb: Eq (dmwIsZeroBool cc) false): Eq (dmwIsZeroCons b0 cc) false =
+    match cc {
+        case cLt => rfl
+        case cEq => match b0 {
+            case false => hb
+            case true => rfl
+        }
+        case cGt => rfl
+    }
+
+def dmwNZeqTrue(k: Nat, bs: Vec[Boolean] k, cc: Cmp, hce: Eq cc (bitsCmp bs (zeros[k]))): Eq (dmwIsZeroCons true cc) false =
+    match cc {
+        case cLt => absurd[Eq (dmwIsZeroCons true cLt) false] (dmwZeroMin(k, bs, symm hce))
+        case cEq => rfl
+        case cGt => rfl
+    }
+
+def dmwLtNZStep(k: Nat, as: Vec[Boolean] k, bs: Vec[Boolean] k, a0: Boolean, b0: Boolean,
+                e: Cmp, cc: Cmp,
+                hcc: Eq cc (bitsCmp bs (zeros[k])),
+                ih: Eq e cLt -> Eq (bitsIsZero bs) false,
+                hl: Eq (dmwCmpCons a0 b0 e) cLt): Eq (dmwIsZeroCons b0 cc) false =
+    match e {
+        case cLt => dmwNZsucc(k, bs, b0, cc, subst[Cmp, dmwNZProp] (symm hcc) (ih rfl))
+        case cEq => match a0 {
+            case false => match b0 {
+                case false => absurd[Eq (dmwIsZeroCons false cc) false] (dmwLtAbsurd cEq hl)
+                case true => dmwNZeqTrue(k, bs, cc, hcc)
+            }
+            case true => match b0 {
+                case false => absurd[Eq (dmwIsZeroCons false cc) false] (dmwLtAbsurd cGt hl)
+                case true => absurd[Eq (dmwIsZeroCons true cc) false] (dmwLtAbsurd cEq hl)
+            }
+        }
+        case cGt => absurd[Eq (dmwIsZeroCons b0 cc) false] (dmwLtAbsurd cGt hl)
+    }
+
+def dmwLtNonzero(w: Nat, a: Vec[Boolean] w, b: Vec[Boolean] w, h: Eq (bitsCmp a b) cLt): Eq (bitsIsZero b) false =
+    match w {
+        case zero => match a {
+            case nil => match b {
+                case nil => absurd[Eq (bitsIsZero nil) false] (dmwLtAbsurd cEq h)
+            }
+        }
+        case succ(k) => match a {
+            case cons(a0, as) => match b {
+                case cons(b0, bs) =>
+                    dmwLtNZStep(k, as, bs, a0, b0, bitsCmp as bs, bitsCmp bs (zeros[k]), rfl,
+                                hh => dmwLtNonzero(k, as, bs, hh), h)
+            }
+        }
+    }
+
+// ---------- the fuel pow2Nat w is always a successor ----------
+// pow2Nat is always a successor (fuel is non-empty).
+def dmwPow2Pred(w: Nat): Nat = match w {
+    case zero => zero
+    case succ(k) => nat_add (dmwPow2Pred k) (pow2Nat[k])
+}
+def dmwPow2Succ(w: Nat): Eq (pow2Nat[w]) (succ (dmwPow2Pred w)) =
+    match w {
+        case zero => rfl
+        case succ(k) => trans (cong (nat_add (pow2Nat[k])) (dmwPow2Succ k)) (cong_succ (add_comm (pow2Nat[k]) (dmwPow2Pred k)))
+    }
+
+// ---------- main theorem: a < b ==> udivmodBits a b = (0, a) ----------
+// The cmp continuation of udivmodFuel after the fuel successor step (q = zeros w).
+def dmwFuelCont(w: Nat, a: Vec[Boolean] w, b: Vec[Boolean] w, f: Nat, c: Cmp): Tuple2[Vec[Boolean] w, Vec[Boolean] w] =
+    match c {
+        case cLt => (zeros[w], a)
+        case cEq => udivmodFuel[w] f (bitsSub a b) b (bitsAdd (zeros[w]) (oneBits[w]))
+        case cGt => udivmodFuel[w] f (bitsSub a b) b (bitsAdd (zeros[w]) (oneBits[w]))
+    }
+
+def dmwFuelCmpProp(w: Nat, a: Vec[Boolean] w, b: Vec[Boolean] w, f: Nat, c: Cmp): Type 0 =
+    Eq (dmwFuelCont w a b f c) (Tuple2.mk (zeros[w]) a)
+
+def dmwFuelNatProp(w: Nat, a: Vec[Boolean] w, b: Vec[Boolean] w, f: Nat): Type 0 =
+    Eq (udivmodFuel[w] f a b (zeros[w])) (Tuple2.mk (zeros[w]) a)
+
+def dmwUdivZeroBody(w: Nat, a: Vec[Boolean] w, b: Vec[Boolean] w, x: Boolean): Tuple2[Vec[Boolean] w, Vec[Boolean] w] =
+    match x {
+        case true => (zeros[w], zeros[w])
+        case false => udivmodFuel[w] (pow2Nat[w]) a b (zeros[w])
+    }
+
+def dmwBitsZeroProp(w: Nat, a: Vec[Boolean] w, b: Vec[Boolean] w, x: Boolean): Type 0 =
+    Eq (dmwUdivZeroBody w a b x) (Tuple2.mk (zeros[w]) a)
+
+def dmwUDivLt(w: Nat, a: Vec[Boolean] w, b: Vec[Boolean] w, h: Eq (bitsCmp a b) cLt): Eq (udivmodBits a b) (Tuple2.mk (zeros[w]) a) =
+    let hz = dmwLtNonzero(w, a, b, h);
+    let p_succ = subst[Cmp, dmwFuelCmpProp w a b (dmwPow2Pred w)] (symm h) rfl;
+    let p_false = subst[Nat, dmwFuelNatProp w a b] (symm (dmwPow2Succ w)) p_succ;
+    subst[Boolean, dmwBitsZeroProp w a b] (symm hz) p_false
+
+
+// ---------- divisor 0 is total (0,0) for every width, UInt and SInt ----------
+// all-zero vectors compare equal at every width; so divisor 0 is detected.
+def dmwCmpZeros(w: Nat): Eq (bitsCmp (zeros[w]) (zeros[w])) cEq =
+    match w {
+        case zero => rfl
+        case succ(k) => cong (dmwCmpCons false false) (dmwCmpZeros k)
+    }
+
+def dmwIsZeroZeros(w: Nat): Eq (bitsIsZero (zeros[w])) true =
+    cong dmwIsZeroBool (dmwCmpZeros w)
+
+def dmwUdivZeroProp(w: Nat, a: Vec[Boolean] w, x: Boolean): Type 0 =
+    Eq (dmwUdivZeroBody w a (zeros[w]) x) (Tuple2.mk (zeros[w]) (zeros[w]))
+
+// all-widths total divisor-zero law: a / 0 = 0 and a % 0 = 0.
+def dmwUDivZero(w: Nat, a: Vec[Boolean] w): Eq (udivmodBits a (zeros[w])) (Tuple2.mk (zeros[w]) (zeros[w])) =
+    subst[Boolean, dmwUdivZeroProp w a] (symm (dmwIsZeroZeros w)) rfl
+
+def dmwSdivZeroBody(w: Nat, x: Vec[Boolean] w, c: Boolean): Vec[Boolean] w =
+    match c {
+        case true => zeros[w]
+        case false =>
+            let p = udivmodBits (sabsBits x) (sabsBits (zeros[w]));
+            let q = p._1;
+            let sx = bitsMsb x;
+            let sy = bitsMsb (zeros[w]);
+            match sx ^ sy {
+                case true => bitsSub (zeros[w]) q
+                case false => q
+            }
+    }
+
+def dmwSremZeroBody(w: Nat, x: Vec[Boolean] w, c: Boolean): Vec[Boolean] w =
+    match c {
+        case true => zeros[w]
+        case false =>
+            let p = udivmodBits (sabsBits x) (sabsBits (zeros[w]));
+            let r = p._2;
+            match bitsMsb x {
+                case true => bitsSub (zeros[w]) r
+                case false => r
+            }
+    }
+
+def dmwSdivZeroProp(w: Nat, x: Vec[Boolean] w, c: Boolean): Type 0 = Eq (dmwSdivZeroBody w x c) (zeros[w])
+def dmwSremZeroProp(w: Nat, x: Vec[Boolean] w, c: Boolean): Type 0 = Eq (dmwSremZeroBody w x c) (zeros[w])
+def dmwSDivZero(w: Nat, x: Vec[Boolean] w): Eq (sdivBits x (zeros[w])) (zeros[w]) =
+    subst[Boolean, dmwSdivZeroProp w x] (symm (dmwIsZeroZeros w)) rfl
+def dmwSRemZero(w: Nat, x: Vec[Boolean] w): Eq (sremBits x (zeros[w])) (zeros[w]) =
+    subst[Boolean, dmwSremZeroProp w x] (symm (dmwIsZeroZeros w)) rfl
+
+
+// ---------- signed non-negative agreement ----------
+def dmwAbsBody(w: Nat, x: Vec[Boolean] w, b: Boolean): Vec[Boolean] w =
+    match b {
+        case true => bitsSub (zeros[w]) x
+        case false => x
+    }
+def dmwAbsProp(w: Nat, x: Vec[Boolean] w, b: Boolean): Type 0 = Eq (dmwAbsBody w x b) x
+def dmwAbsNonneg(w: Nat, x: Vec[Boolean] w, h: Eq (bitsMsb x) false): Eq (sabsBits x) x =
+    subst[Boolean, dmwAbsProp w x] (symm h) rfl
+
+def dmwSabsGen(w: Nat, x: Vec[Boolean] w, b: Boolean): Vec[Boolean] w =
+    match b {
+        case true => bitsSub (zeros[w]) x
+        case false => x
+    }
+
+def dmwSdivGenBody(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w, bx: Boolean, byy: Boolean, cz: Boolean): Vec[Boolean] w =
+    match cz {
+        case true => zeros[w]
+        case false =>
+            let p = udivmodBits (dmwSabsGen w x bx) (dmwSabsGen w y byy);
+            let q = p._1;
+            match bx ^ byy {
+                case true => bitsSub (zeros[w]) q
+                case false => q
+            }
+    }
+
+def dmwSremGenBody(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w, bx: Boolean, byy: Boolean, cz: Boolean): Vec[Boolean] w =
+    match cz {
+        case true => zeros[w]
+        case false =>
+            let p = udivmodBits (dmwSabsGen w x bx) (dmwSabsGen w y byy);
+            let r = p._2;
+            match bx {
+                case true => bitsSub (zeros[w]) r
+                case false => r
+            }
+    }
+
+def dmwSdivGenProp(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w, bx: Boolean, byy: Boolean, cz: Boolean): Type 0 =
+    Eq (dmwSdivGenBody w x y bx byy cz) (udivBits x y)
+def dmwSremGenProp(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w, bx: Boolean, byy: Boolean, cz: Boolean): Type 0 =
+    Eq (dmwSremGenBody w x y bx byy cz) (uremBits x y)
+
+def dmwSdivPropX(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w, b: Boolean): Type 0 =
+    dmwSdivGenProp w x y b false false
+def dmwSdivPropY(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w, b: Boolean): Type 0 =
+    dmwSdivGenProp w x y (bitsMsb x) b false
+def dmwSdivPropZ(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w, b: Boolean): Type 0 =
+    dmwSdivGenProp w x y (bitsMsb x) (bitsMsb y) b
+def dmwSremPropX(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w, b: Boolean): Type 0 =
+    dmwSremGenProp w x y b false false
+def dmwSremPropY(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w, b: Boolean): Type 0 =
+    dmwSremGenProp w x y (bitsMsb x) b false
+def dmwSremPropZ(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w, b: Boolean): Type 0 =
+    dmwSremGenProp w x y (bitsMsb x) (bitsMsb y) b
+
+def dmwSdivNonneg(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w,
+                  hx: Eq (bitsMsb x) false, hy: Eq (bitsMsb y) false, hz: Eq (bitsIsZero y) false):
+    Eq (sdivBits x y) (udivBits x y) =
+    let p0: dmwSdivGenProp w x y false false false = rfl;
+    let p1 = subst[Boolean, dmwSdivPropX w x y] (symm hx) p0;
+    let p2 = subst[Boolean, dmwSdivPropY w x y] (symm hy) p1;
+    subst[Boolean, dmwSdivPropZ w x y] (symm hz) p2
+
+def dmwSremNonneg(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w,
+                  hx: Eq (bitsMsb x) false, hy: Eq (bitsMsb y) false, hz: Eq (bitsIsZero y) false):
+    Eq (sremBits x y) (uremBits x y) =
+    let p0: dmwSremGenProp w x y false false false = rfl;
+    let p1 = subst[Boolean, dmwSremPropX w x y] (symm hx) p0;
+    let p2 = subst[Boolean, dmwSremPropY w x y] (symm hy) p1;
+    subst[Boolean, dmwSremPropZ w x y] (symm hz) p2
+
+
+def dmwFst(w: Nat): Tuple2[Vec[Boolean] w, Vec[Boolean] w] -> Vec[Boolean] w = p => p._1
+def dmwSnd(w: Nat): Tuple2[Vec[Boolean] w, Vec[Boolean] w] -> Vec[Boolean] w = p => p._2
+
+// Corollaries: a < b gives quotient 0, remainder a (UInt); for non-negative
+// signed operands the signed operations agree with the unsigned ones.
+def dmwUDivLtQ(w: Nat, a: Vec[Boolean] w, b: Vec[Boolean] w, h: Eq (bitsCmp a b) cLt):
+    Eq (udivBits a b) (zeros[w]) =
+    cong (dmwFst w) (dmwUDivLt w a b h)
+
+def dmwURemLtR(w: Nat, a: Vec[Boolean] w, b: Vec[Boolean] w, h: Eq (bitsCmp a b) cLt):
+    Eq (uremBits a b) a =
+    cong (dmwSnd w) (dmwUDivLt w a b h)
+
+def dmwSDivLtNonneg(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w,
+                    hx: Eq (bitsMsb x) false, hy: Eq (bitsMsb y) false, h: Eq (bitsCmp x y) cLt):
+    Eq (sdivBits x y) (zeros[w]) =
+    trans (dmwSdivNonneg w x y hx hy (dmwLtNonzero w x y h)) (cong (dmwFst w) (dmwUDivLt w x y h))
+
+def dmwSRemLtNonneg(w: Nat, x: Vec[Boolean] w, y: Vec[Boolean] w,
+                    hx: Eq (bitsMsb x) false, hy: Eq (bitsMsb y) false, h: Eq (bitsCmp x y) cLt):
+    Eq (sremBits x y) x =
+    trans (dmwSremNonneg w x y hx hy (dmwLtNonzero w x y h)) (cong (dmwSnd w) (dmwUDivLt w x y h))
+
+// Concrete self-check at width 2: 1 < 2 in UInt[2].
+def dmwTwoBits(a: Boolean, b: Boolean): Vec[Boolean] 2 = cons(a, cons(b, nil))
+def dmwV1: Vec[Boolean] 2 = dmwTwoBits(true, false)
+def dmwV2: Vec[Boolean] 2 = dmwTwoBits(false, true)
+def dmwDemo: Eq (udivBits dmwV1 dmwV2) (zeros[2]) = dmwUDivLtQ(2, dmwV1, dmwV2, rfl)
+println(dmwDemo)
+println("hdl_divmod_allwidths ok")
+
+`
+          ),
+(e.file_hdl_divmod_proof =
+            `
+
+// ============================================================
+// UInt/SInt division & remainder typed-core contracts (S4 P2).
+// Exercises the six hdl-ops \`/ %\` impls (UInt/UInt, UInt/Nat, UInt.%,
+// SInt/SInt, SInt/Nat, SInt.%), their lowering to CombCore, and the
+// cirEval / coreEvalQuery arms on 4-bit concrete constants.
+// ============================================================
+
+def divModIsSomeCore(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+module divMod4 {
+    input a = UInt[4]
+    input b = UInt[4]
+    input sa = SInt[4]
+    input sb = SInt[4]
+    output q = UInt[4]
+    output r = UInt[4]
+    output sq = SInt[4]
+    output srm = SInt[4]
+    output qNat = UInt[4]
+    output sqNat = SInt[4]
+    q := a / b
+    r := a % b
+    sq := sa / sb
+    srm := sa % sb
+    qNat := a / 2
+    sqNat := sa / 2
+}
+
+def divMod4Built: Option[CombCore] = lowerTopTree(divMod4.create.tree)
+def divMod4_lowers: Eq (divModIsSomeCore divMod4Built) true = rfl
+def divMod4Core: CombCore = match divMod4Built {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+
+// Whole-core contracts: for every environment the lowered combinational core
+// denotes exactly the structural division/remainder semantics.
+def DivMod4Q(core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOut[hBits 4] core env "q") (Some (udivVal[4] (env (hBits 4) "a") (env (hBits 4) "b")))
+def DivMod4R(core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOut[hBits 4] core env "r") (Some (uremVal[4] (env (hBits 4) "a") (env (hBits 4) "b")))
+def DivMod4SQ(core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOut[hSInt 4] core env "sq") (Some (sdivVal[4] (env (hSInt 4) "sa") (env (hSInt 4) "sb")))
+def DivMod4SRM(core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOut[hSInt 4] core env "srm") (Some (sremVal[4] (env (hSInt 4) "sa") (env (hSInt 4) "sb")))
+def DivMod4Contract(core: CombCore, env: CoreEnv): Type 0 =
+    Tuple4[DivMod4Q core env, DivMod4R core env, DivMod4SQ core env, DivMod4SRM core env]
+
+def divMod4Satisfies(env: CoreEnv): DivMod4Contract divMod4Core env = (rfl, rfl, rfl, rfl)
+def divMod4Verified: Verified[DivMod4Contract] = Verified.mk[DivMod4Contract] divMod4Core divMod4Satisfies
+
+// Nat literal divisors go through literal(that) -> natToBits[4] 2 (value 2).
+def DivMod4QNat(core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOut[hBits 4] core env "qNat") (Some (udivVal[4] (env (hBits 4) "a") (vBits 4 (natToBits[4] 2))))
+def DivMod4SQNat(core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOut[hSInt 4] core env "sqNat") (Some (sdivVal[4] (env (hSInt 4) "sa") (vSInt 4 (natToBits[4] 2))))
+def DivMod4NatContract(core: CombCore, env: CoreEnv): Type 0 =
+    Tuple2[DivMod4QNat core env, DivMod4SQNat core env]
+
+def divMod4NatSatisfies(env: CoreEnv): DivMod4NatContract divMod4Core env = (rfl, rfl)
+def divMod4NatVerified: Verified[DivMod4NatContract] = Verified.mk[DivMod4NatContract] divMod4Core divMod4NatSatisfies
+
+// ---- 4-bit concrete values (LSB first) ----
+def divModV4(a: Boolean, b: Boolean, c: Boolean, d: Boolean): Vec[Boolean] 4 =
+    cons(a, cons(b, cons(c, cons(d, nil))))
+def divModU0: Vec[Boolean] 4 = divModV4(false, false, false, false)
+def divModU1: Vec[Boolean] 4 = divModV4(true, false, false, false)
+def divModU2: Vec[Boolean] 4 = divModV4(false, true, false, false)
+def divModU3: Vec[Boolean] 4 = divModV4(true, true, false, false)
+def divModU7: Vec[Boolean] 4 = divModV4(true, true, true, false)
+def divModUNeg3: Vec[Boolean] 4 = divModV4(true, false, true, true)
+def divModUNeg7: Vec[Boolean] 4 = divModV4(true, false, false, true)
+def divModUNeg1: Vec[Boolean] 4 = divModV4(true, true, true, true)
+
+def divModEnv: (t: HType) -> String -> HVal t = t => name => zeroVal t
+
+// Real TExpr nodes through cirEval: 7/2 = 3 r 1 and -7/2 = -3 r -1.
+def divMod_u7_2_q: Eq (cirEval (eUDiv (eBitsLit 4 divModU7) (eBitsLit 4 divModU2)) divModEnv) (vBits 4 divModU3) = rfl
+def divMod_u7_2_r: Eq (cirEval (eURem (eBitsLit 4 divModU7) (eBitsLit 4 divModU2)) divModEnv) (vBits 4 divModU1) = rfl
+def divMod_sneg7_2_q: Eq (cirEval (eSIntDiv (eSIntLit 4 divModUNeg7) (eSIntLit 4 divModU2)) divModEnv) (vSInt 4 divModUNeg3) = rfl
+def divMod_sneg7_2_r: Eq (cirEval (eSIntRem (eSIntLit 4 divModUNeg7) (eSIntLit 4 divModU2)) divModEnv) (vSInt 4 divModUNeg1) = rfl
+// Divisor 0 is the total (0,0) semantic for both UInt and SInt.
+def divMod_u7_0_q: Eq (cirEval (eUDiv (eBitsLit 4 divModU7) (eBitsLit 4 divModU0)) divModEnv) (vBits 4 divModU0) = rfl
+def divMod_sneg7_0_r: Eq (cirEval (eSIntRem (eSIntLit 4 divModUNeg7) (eSIntLit 4 divModU0)) divModEnv) (vSInt 4 divModU0) = rfl
+
+// The same TExpr nodes through coreEvalQuery (the hierarchical evaluator arm).
+def divMod_query_udiv: Eq (coreEvalQuery divMod4Core divModEnv (qExpr (eUDiv (eBitsLit 4 divModU7) (eBitsLit 4 divModU2)))) (vBits 4 divModU3) = rfl
+def divMod_query_srem: Eq (coreEvalQuery divMod4Core divModEnv (qExpr (eSIntRem (eSIntLit 4 divModUNeg7) (eSIntLit 4 divModU2)))) (vSInt 4 divModUNeg1) = rfl
+
+println(divMod4_lowers)
+println(moduleTreeVL(divMod4.create.tree))
+println("divmod proof ok")
+
+`
+          ),
+(e.file_hdl_hierarchy_builder =
+            `
+
+// ============================================================
+// S3-C: real source-level hierarchy enters typed core via a
+// _res-based block hook (normal module arms + inline arms).
+// ============================================================
+
+def hvalMuxBoolB[t: HType](c: HVal hBool, a: HVal t, b: HVal t): HVal t =
+    match c {
+        case vBool(cc) => match cc {
+            case true => a
+            case false => b
+        }
+    }
+
+def isSomeCoreB(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+module builderChildMux2 {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    when sel {
+        y := a
+    } otherwise {
+        y := b
+    }
+}
+
+def childBuilt: Option[CombCore] = lowerTopTree(builderChildMux2.create.tree)
+def childCore: CombCore = match childBuilt {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+def child_lowers: Eq (isSomeCoreB childBuilt) true = rfl
+
+def ChildContract(core: CombCore, env: CoreEnv): Type 0 = Eq (coreOut[hBits 8] core env "y") (Some (hvalMuxBoolB[hBits 8] (env hBool "sel") (env (hBits 8) "a") (env (hBits 8) "b")))
+def childSatisfies(env: CoreEnv): ChildContract childCore env = rfl
+
+module builderTop {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    let u = builderChildMux2.create
+    u.a := a
+    u.b := b
+    u.sel := sel
+    y := u.y
+}
+
+def topBuilt: Option[CombCore] = lowerTopTree(builderTop.create.tree)
+def top_lowers: Eq (isSomeCoreB topBuilt) true = rfl
+def topCore: CombCore = match topBuilt {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+def TopContract(core: CombCore, env: CoreEnv): Type 0 = Eq (coreOut[hBits 8] core env "y") (Some (hvalMuxBoolB[hBits 8] (env hBool "sel") (env (hBits 8) "a") (env (hBits 8) "b")))
+def topSatisfies(env: CoreEnv): TopContract topCore env = childSatisfies (coreInstEnvByName topCore env "u")
+def topVerified: Verified[TopContract] = Verified.mk[TopContract] topCore topSatisfies
+
+// A missing child input connection must reject the builder's candidate core.
+module builderBadMissing {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    let u = builderChildMux2.create
+    u.a := a
+    u.b := b
+    y := u.y
+}
+def badMissing: Option[CombCore] = lowerTopTree(builderBadMissing.create.tree)
+def badMissing_ok: Eq (isSomeCoreB badMissing) false = rfl
+
+// Duplicate connection on one input port must reject the candidate core.
+module builderBadDup {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    let u = builderChildMux2.create
+    u.a := a
+    u.a := b
+    u.b := b
+    u.sel := sel
+    y := u.y
+}
+def badDup: Option[CombCore] = lowerTopTree(builderBadDup.create.tree)
+def badDup_ok: Eq (isSomeCoreB badDup) false = rfl
+
+// Instance dependency cycle: u.a is driven by y and y by u.y.
+module builderCycle {
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    let u = builderChildMux2.create
+    u.a := y
+    u.b := b
+    u.sel := sel
+    y := u.y
+}
+def badCycle: Option[CombCore] = lowerTopTree(builderCycle.create.tree)
+def badCycle_ok: Eq (isSomeCoreB badCycle) false = rfl
+
+// S3-D: child outputs now feed typed operators via toCoreBitsOp's subSignal arm.
+module builderOpTop {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output sum = UInt[8]
+    output band = UInt[8]
+    output lt = Bool
+    let u = builderChildMux2.create
+    u.a := a
+    u.b := b
+    u.sel := sel
+    sum := u.y + 1
+    band := u.y & u.y
+    lt := u.y < b
+}
+def builderOpBuilt: Option[CombCore] = lowerTopTree(builderOpTop.create.tree)
+def builderOp_lowers: Eq (isSomeCoreB builderOpBuilt) true = rfl
+
+// S3-D Bool path: toCoreBool's subSignal arm feeds Bool operators.
+module builderBoolChild {
+    input x = Bool
+    input y = Bool
+    output z = Bool
+    z := x && y
+}
+def builderBoolChildBuilt: Option[CombCore] = lowerTopTree(builderBoolChild.create.tree)
+def builderBoolChild_lowers: Eq (isSomeCoreB builderBoolChildBuilt) true = rfl
+
+module builderBoolOpTop {
+    input x = Bool
+    input y = Bool
+    output z = Bool
+    let v = builderBoolChild.create
+    v.x := x
+    v.y := y
+    z := v.z && x
+}
+def builderBoolOpBuilt: Option[CombCore] = lowerTopTree(builderBoolOpTop.create.tree)
+def builderBoolOp_lowers: Eq (isSomeCoreB builderBoolOpBuilt) true = rfl
+
+// S3-D SInt path: toCoreSIntOp's subSignal arm feeds signed shifts.
+module builderSIntChild {
+    input a = SInt[8]
+    output y = SInt[8]
+    y := a
+}
+def builderSIntChildBuilt: Option[CombCore] = lowerTopTree(builderSIntChild.create.tree)
+def builderSIntChild_lowers: Eq (isSomeCoreB builderSIntChildBuilt) true = rfl
+
+module builderSIntOpTop {
+    input a = SInt[8]
+    output y = SInt[8]
+    let v = builderSIntChild.create
+    v.a := a
+    y := v.y >> 1
+}
+def builderSIntOpBuilt: Option[CombCore] = lowerTopTree(builderSIntOpTop.create.tree)
+def builderSIntOp_lowers: Eq (isSomeCoreB builderSIntOpBuilt) true = rfl
+
+// S3-D validation: a forged wider UInt wrapper around u.y makes the subSignal operand
+// operator produce eInstOut at hBits 16; coreDefsInstOK must reject the type mismatch.
+def forgedWide: UInt[16] = UInt.mk(None, subSignal("u", "y"))
+
+module builderBadOpWidth {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output z = UInt[16]
+    let u = builderChildMux2.create
+    u.a := a
+    u.b := b
+    u.sel := sel
+    z := forgedWide + forgedWide
+}
+def badOpWidth: Option[CombCore] = lowerTopTree(builderBadOpWidth.create.tree)
+def badOpWidth_ok: Eq (isSomeCoreB badOpWidth) false = rfl
+
+// Header-style (ports before the brace) parameterized child must use the other module arm.
+module headerChildMux2[w: Nat]
+    input a = UInt[w]
+    input b = UInt[w]
+    output y = UInt[w]
+    input sel = Bool
+{
+    when sel {
+        y := a
+    } otherwise {
+        y := b
+    }
+}
+
+def headerChildBuilt: Option[CombCore] = lowerTopTree(headerChildMux2.create[8].tree)
+def headerChild_lowers: Eq (isSomeCoreB headerChildBuilt) true = rfl
+
+module headerTop {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    let v = headerChildMux2.create[8]
+    v.a := a
+    v.b := b
+    v.sel := sel
+    y := v.y
+}
+def headerTopBuilt: Option[CombCore] = lowerTopTree(headerTop.create.tree)
+def headerTop_lowers: Eq (isSomeCoreB headerTopBuilt) true = rfl
+
+println(child_lowers)
+println(top_lowers)
+println(headerChild_lowers)
+println(headerTop_lowers)
+println(badMissing_ok)
+println(badDup_ok)
+println(badCycle_ok)
+println(builderOp_lowers)
+println(builderBoolOp_lowers)
+println(builderSIntOp_lowers)
+println(badOpWidth_ok)
+println("hierarchy builder ok")
+
+`
+          ),
+(e.file_hdl_hierarchy_core =
+            `
+
+// ============================================================
+// S3-B: hand-built hierarchical CombCore (no builder hooks yet).
+// A parent core instantiates a real lowered mux2 child core and binds
+// its input ports with CoreConn; the parent y := eInstOut "u" "y".
+// Includes negative validation checks: missing conn, type mismatch,
+// instance dependency cycle, eInstOut to a non-output port.
+// ============================================================
+
+def hvalMuxBool2[t: HType](c: HVal hBool, a: HVal t, b: HVal t): HVal t =
+    match c {
+        case vBool(cc) => match cc {
+            case true => a
+            case false => b
+        }
+    }
+
+def isSomeCore(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+def evBits8(n: String): TExpr (hBits 8) = eVar n
+def evBool(n: String): TExpr hBool = eVar n
+def instOutBits8(inst: String, port: String): TExpr (hBits 8) = eInstOut inst port
+
+// ---- real child module -> validated child core ----
+module hierLeafMux2 {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    when sel {
+        y := a
+    } otherwise {
+        y := b
+    }
+}
+
+def leafBuilt: Option[CombCore] = lowerTopTree(hierLeafMux2.create.tree)
+def leafCore: CombCore = match leafBuilt {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+def leaf_lowers: Eq (isSomeCore leafBuilt) true = rfl
+
+def LeafContract(core: CombCore, env: CoreEnv): Type 0 = Eq (coreOut[hBits 8] core env "y") (Some (hvalMuxBool2[hBits 8] (env hBool "sel") (env (hBits 8) "a") (env (hBits 8) "b")))
+def leafSatisfies(env: CoreEnv): LeafContract leafCore env = rfl
+def leafVerified: Verified[LeafContract] = Verified.mk[LeafContract] leafCore leafSatisfies
+
+// ---- hand-built parent: y := u.y, u.a:=a, u.b:=b, u.sel:=sel ----
+
+def hierSigs: List[CoreSig] = lcons(CoreSig.mk("a", hBits 8, dIn), lcons(CoreSig.mk("b", hBits 8, dIn), lcons(CoreSig.mk("sel", hBool, dIn), lcons(CoreSig.mk("y", hBits 8, dOut), lnil))))
+
+def connA: CoreConn = CoreConn.mk("a", corePack[hBits 8] (evBits8 "a"))
+def connB: CoreConn = CoreConn.mk("b", corePack[hBits 8] (evBits8 "b"))
+def connSel: CoreConn = CoreConn.mk("sel", corePack[hBool] (evBool "sel"))
+
+def hierConns: List[CoreConn] = lcons(connA, lcons(connB, lcons(connSel, lnil)))
+def hierInsts: List[Tuple3[String, CombCore, List[CoreConn]]] = lcons(Tuple3.mk("u", leafCore, hierConns), lnil)
+def hierDefs: List[CoreDef] = lcons(CoreDef.mk("y", hBits 8, instOutBits8 "u" "y"), lnil)
+
+def hierOption: Option[CombCore] = lowerValidatedCore "hierTop" hierSigs hierDefs hierInsts
+def hier_lowers: Eq (isSomeCore hierOption) true = rfl
+def hierCore: CombCore = match hierOption {
+    case Some(c) => c
+    case None => CombCore.mk("", lnil, lnil, lnil)
+}
+
+def HierContract(core: CombCore, env: CoreEnv): Type 0 = Eq (coreOut[hBits 8] core env "y") (Some (hvalMuxBool2[hBits 8] (env hBool "sel") (env (hBits 8) "a") (env (hBits 8) "b")))
+
+// Composition: apply the child contract at the parent-derived child env.
+def hierSatisfies(env: CoreEnv): HierContract hierCore env =
+    leafSatisfies (coreInstEnvByName hierCore env "u")
+
+def hierVerified: Verified[HierContract] = Verified.mk[HierContract] hierCore hierSatisfies
+
+// Also expose the direct rfl form of the composed denotation.
+def hierRfl(env: CoreEnv): HierContract hierCore env = rfl
+
+// ---- negative validations ----
+
+// 1) missing input connection (u.sel absent)
+def missingConns: List[CoreConn] = lcons(connA, lcons(connB, lnil))
+def missingInsts: List[Tuple3[String, CombCore, List[CoreConn]]] = lcons(Tuple3.mk("u", leafCore, missingConns), lnil)
+def missing_ok: Eq (isSomeCore (lowerValidatedCore "missing" hierSigs hierDefs missingInsts)) false = rfl
+
+// 2) connection type mismatch: u.a gets a Bool expression
+def badConnA: CoreConn = CoreConn.mk("a", corePack[hBool] (evBool "sel"))
+def badTypeConns: List[CoreConn] = lcons(badConnA, lcons(connB, lcons(connSel, lnil)))
+def badTypeInsts: List[Tuple3[String, CombCore, List[CoreConn]]] = lcons(Tuple3.mk("u", leafCore, badTypeConns), lnil)
+def badType_ok: Eq (isSomeCore (lowerValidatedCore "badType" hierSigs hierDefs badTypeInsts)) false = rfl
+
+// 3) eInstOut targeting a non-output child port ("a")
+def badOutDefs: List[CoreDef] = lcons(CoreDef.mk("y", hBits 8, instOutBits8 "u" "a"), lnil)
+def badOut_ok: Eq (isSomeCore (lowerValidatedCore "badOut" hierSigs badOutDefs hierInsts)) false = rfl
+
+// 4) instance dependency cycle: x := u.y with u.a driven by x, y := x
+def cycSigs: List[CoreSig] = lcons(CoreSig.mk("a", hBits 8, dIn), lcons(CoreSig.mk("b", hBits 8, dIn), lcons(CoreSig.mk("sel", hBool, dIn), lcons(CoreSig.mk("x", hBits 8, dInternal), lcons(CoreSig.mk("y", hBits 8, dOut), lnil)))))
+def cycConnA: CoreConn = CoreConn.mk("a", corePack[hBits 8] (evBits8 "x"))
+def cycConns: List[CoreConn] = lcons(cycConnA, lcons(connB, lcons(connSel, lnil)))
+def cycInsts: List[Tuple3[String, CombCore, List[CoreConn]]] = lcons(Tuple3.mk("u", leafCore, cycConns), lnil)
+def cycDefs: List[CoreDef] = lcons(CoreDef.mk("x", hBits 8, instOutBits8 "u" "y"), lcons(CoreDef.mk("y", hBits 8, evBits8 "x"), lnil))
+def cyc_ok: Eq (isSomeCore (lowerValidatedCore "cycle" cycSigs cycDefs cycInsts)) false = rfl
+
+println(leaf_lowers)
+println(hier_lowers)
+println(missing_ok)
+println(badType_ok)
+println(badOut_ok)
+println(cyc_ok)
+println("hierarchy core ok")
+
+`
+          ),
+(e.file_hdl_inline_hierarchy =
+            `
+
+// Regression: inline-style modules (ports inside braces) must still expose
+// proper instance port handles after the module macro's inline arm normalizes
+// leading typed/Bool port runs (actual declarations + post-restore subSignal aliases).
+module inlineChild {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    when sel {
+        y := a
+    } otherwise {
+        y := b
+    }
+}
+module inlineTop {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    let u = inlineChild.create
+    u.a := a
+    u.b := b
+    u.sel := sel
+    y := u.y
+}
+def inlineTree: ModuleTree = inlineTop.create.tree
+println(moduleTreeVL inlineTree)
+
+// output-reg inline port also needs a subSignal handle alias (and init wrapper).
+module inlineRegChild {
+    input a = UInt[8]
+    output reg r = UInt[8] init 3
+    r := a
+}
+module inlineRegTop {
+    input a = UInt[8]
+    output r = UInt[8]
+    let u = inlineRegChild.create
+    u.a := a
+    r := u.r
+}
+def inlineRegTree: ModuleTree = inlineRegTop.create.tree
+println(moduleTreeVL inlineRegTree)
+
+// Ports interleaved after non-port statements must also receive subSignal handles:
+// the recursive scanner walks the whole expanded body (no leading-port-only limit).
+module inlineLatePortChild {
+    let localZero = 0
+    input a = UInt[8]
+    let between = 1
+    output y = UInt[8]
+    let tail = 2
+    y := a
+}
+module inlineLatePortTop {
+    input a = UInt[8]
+    output y = UInt[8]
+    let u = inlineLatePortChild.create
+    u.a := a
+    y := u.y
+}
+def inlineLateTree: ModuleTree = inlineLatePortTop.create.tree
+println(moduleTreeVL inlineLateTree)
+
+`
+          ),
+(e.file_hdl_module_proof =
+            `
+
+// ============================================================
+// S2: real \`module\` -> typed Bool core -> arithmetic contract.
+// The theorem below only rfl-reduces if lowering yields Some core whose
+// outputs satisfy the one-bit full-adder identity for all 8 inputs.
+// ============================================================
+
+module fullAdder1 {
+    input a = Bool
+    input b = Bool
+    input cin = Bool
+    output sum = Bool
+    output cout = Bool
+    let axb = a ^ b
+    sum := axb ^ cin
+    cout := (a && b) || (a && cin) || (b && cin)
+}
+
+def fullAdder1Built: Option[CombCore] = lowerTopTree(fullAdder1.create.tree)
+
+def envFullAdder(a: Boolean, b: Boolean, cin: Boolean): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => match str_eq(name, "a") {
+            case true => vBool(a)
+            case false => match str_eq(name, "b") {
+                case true => vBool(b)
+                case false => match str_eq(name, "cin") {
+                    case true => vBool(cin)
+                    case false => zeroVal hBool
+                }
+            }
+        }
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def builtIsSome(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+/// Lowering accepts the module (definitional check).
+def fullAdder1_lowers: Eq (builtIsSome fullAdder1Built) true = rfl
+
+def builtOutBool(o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Boolean =
+    match o {
+        case Some(c) => coreOutBool c env name
+        case None => false
+    }
+
+def FullAdderArith(a: Boolean, b: Boolean, cin: Boolean, s: Boolean, co: Boolean): Type 0 =
+    Eq (bool_to_nat(s) + double(bool_to_nat(co))) (bool_to_nat(a) + bool_to_nat(b) + bool_to_nat(cin))
+
+def fullAdder1_ok(a: Boolean, b: Boolean, cin: Boolean):
+    FullAdderArith(a, b, cin,
+        builtOutBool fullAdder1Built (envFullAdder a b cin) "sum",
+        builtOutBool fullAdder1Built (envFullAdder a b cin) "cout") =
+    match (a, b, cin) {
+        case (false, false, false) => rfl
+        case (false, false, true) => rfl
+        case (false, true, false) => rfl
+        case (false, true, true) => rfl
+        case (true, false, false) => rfl
+        case (true, false, true) => rfl
+        case (true, true, false) => rfl
+        case (true, true, true) => rfl
+    }
+
+
+// ============================================================
+// Structured \`when ... otherwise\` -> eMux (S2b).
+// The legacy Verilog emission is unchanged (independent ifs with folded
+// conditions); the typed core merge uses the RAW branch condition.
+// ============================================================
+
+module boolMux {
+    input a = Bool
+    input b = Bool
+    input sel = Bool
+    output y = Bool
+    when sel {
+        y := a
+    } otherwise {
+        y := b
+    }
+}
+
+def boolMuxBuilt: Option[CombCore] = lowerTopTree(boolMux.create.tree)
+
+def envBoolMux(a: Boolean, b: Boolean, sel: Boolean): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => match str_eq(name, "a") {
+            case true => vBool(a)
+            case false => match str_eq(name, "b") {
+                case true => vBool(b)
+                case false => match str_eq(name, "sel") {
+                    case true => vBool(sel)
+                    case false => zeroVal hBool
+                }
+            }
+        }
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def boolMux_lowers: Eq (builtIsSome boolMuxBuilt) true = rfl
+
+def boolMux_ok(a: Boolean, b: Boolean, sel: Boolean):
+    Eq (builtOutBool boolMuxBuilt (envBoolMux a b sel) "y") (if_then_else sel a b) =
+    match sel {
+        case true => rfl
+        case false => rfl
+    }
+
+// ============================================================
+// S2c: real UInt[8] mux2 module -> typed core.
+// The legacy Expr leaves for width ports carry width but not kind; the S2c
+// slice treats unsigned-width leaves as raw Bits[8] (bit-transparent for mux
+// and wiring). UInt arithmetic needs the typed factory kind channel later.
+// ============================================================
+
+module mux2 {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = Bool
+    output y = UInt[8]
+    when sel {
+        y := a
+    } otherwise {
+        y := b
+    }
+}
+
+def mux2Built: Option[CombCore] = lowerTopTree(mux2.create.tree)
+
+def mux2_lowers: Eq (builtIsSome mux2Built) true = rfl
+
+def coreBits8Val[w: Nat](bits: Vec[Boolean] 8): Option[HVal (hBits w)] =
+    match natDecEq w 8 {
+        case yes(h) => Some (castHVal[hBits 8, hBits w] (cong (x => hBits x) (symm h)) (vBits(8, bits)))
+        case no(_) => None
+    }
+
+def envMux2(a: Vec[Boolean] 8, b: Vec[Boolean] 8, sel: Boolean): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => match str_eq(name, "sel") {
+            case true => vBool(sel)
+            case false => zeroVal hBool
+        }
+        case hBits(w) => match str_eq(name, "a") {
+            case true => match coreBits8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => match str_eq(name, "b") {
+                case true => match coreBits8Val[w] b {
+                    case Some(v) => v
+                    case None => zeroVal (hBits w)
+                }
+                case false => zeroVal (hBits w)
+            }
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def builtOutBits8(o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] 8 =
+    match o {
+        case Some(c) => coreOutBits8 c env name
+        case None => zeros[8]
+    }
+
+def mux2_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8, sel: Boolean):
+    Eq (builtOutBits8 mux2Built (envMux2 a b sel) "y") (if_then_else sel a b) =
+    match sel {
+        case true => rfl
+        case false => rfl
+    }
+// ============================================================
+// S3a: typed equality + switch -> structured when/eMux.
+// \`sel === 0\` now emits TExpr eEq(eVar sel, eUIntLit 2 0) (literal -> bits),
+// so the switch macro's when-chain lowers with raw branch conditions.
+// ============================================================
+
+module switchMux {
+    input a = UInt[8]
+    input b = UInt[8]
+    input sel = UInt[2]
+    output y = UInt[8]
+    switch sel {
+        is 0 { y := a }
+        is 1 { y := b }
+        default { y := a }
+    }
+}
+
+def switchMuxBuilt: Option[CombCore] = lowerTopTree(switchMux.create.tree)
+def switchMux_lowers: Eq (builtIsSome switchMuxBuilt) true = rfl
+
+def coreBits2Val[w: Nat](bits: Vec[Boolean] 2): Option[HVal (hBits w)] =
+    match natDecEq w 2 {
+        case yes(h) => Some (castHVal[hBits 2, hBits w] (cong (x => hBits x) (symm h)) (vBits(2, bits)))
+        case no(_) => None
+    }
+
+def coreUInt2Val[w: Nat](bits: Vec[Boolean] 2): Option[HVal (hUInt w)] =
+    match natDecEq w 2 {
+        case yes(h) => Some (castHVal[hUInt 2, hUInt w] (cong (x => hUInt x) (symm h)) (vUInt(2, bits)))
+        case no(_) => None
+    }
+
+def envSwitchMux(a: Vec[Boolean] 8, b: Vec[Boolean] 8, sel: Vec[Boolean] 2): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => match str_eq(name, "a") {
+            case true => match coreBits8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => match str_eq(name, "b") {
+                case true => match coreBits8Val[w] b {
+                    case Some(v) => v
+                    case None => zeroVal (hBits w)
+                }
+                case false => match str_eq(name, "sel") {
+                    case true => match coreBits2Val[w] sel {
+                        case Some(v) => v
+                        case None => zeroVal (hBits w)
+                    }
+                    case false => zeroVal (hBits w)
+                }
+            }
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def SwitchMuxSpec(a: Vec[Boolean] 8, b: Vec[Boolean] 8, sel: Vec[Boolean] 2): Type 0 = Eq (builtOutBits8 switchMuxBuilt (envSwitchMux a b sel) "y") (if_then_else (bitsEq sel (natToBits[2] 0)) a (if_then_else (bitsEq sel (natToBits[2] 1)) b a))
+
+def switchMux_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8, sel: Vec[Boolean] 2): SwitchMuxSpec a b sel =
+    match sel {
+        case cons(s0, cons(s1, nil)) => match s0 {
+            case false => match s1 {
+                case false => rfl
+                case true => rfl
+            }
+            case true => match s1 {
+                case false => rfl
+                case true => rfl
+            }
+        }
+    }
+// ============================================================
+// S3b: UInt raw-bit arithmetic/bitwise/comparison operators.
+// UInt declarations still map to raw hBits w; unsigned ops live on hBits w:
+//   eUBin{ubAdd,ubSub,ubMul,ubAnd,ubOr,ubXor}, eUCmp{ucLt,ucLe,ucGt,ucGe},
+//   eUNot. Semantics: add/sub/mul wrap mod 2^w; comparisons decode bitsToNat.
+// ============================================================
+
+module arith8 {
+    input a = UInt[8]
+    input b = UInt[8]
+    output y = UInt[8]
+    output an = UInt[8]
+    output lt = Bool
+    y := a + b
+    an := a & b
+    lt := a < b
+}
+
+def arith8Built: Option[CombCore] = lowerTopTree(arith8.create.tree)
+def arith8_lowers: Eq (builtIsSome arith8Built) true = rfl
+
+def envArith(a: Vec[Boolean] 8, b: Vec[Boolean] 8): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => match str_eq(name, "a") {
+            case true => match coreBits8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => match str_eq(name, "b") {
+                case true => match coreBits8Val[w] b {
+                    case Some(v) => v
+                    case None => zeroVal (hBits w)
+                }
+                case false => zeroVal (hBits w)
+            }
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def arith8_sum_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Eq (builtOutBits8 arith8Built (envArith a b) "y") (ubinBits[8] ubAdd a b) = rfl
+
+def arith8_and_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Eq (builtOutBits8 arith8Built (envArith a b) "an") (ubinBits[8] ubAnd a b) = rfl
+
+def arith8_lt_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Eq (builtOutBool arith8Built (envArith a b) "lt") (ucmpBits[8] ucLt a b) = rfl
+// ============================================================
+// S3c: typed bit selection / slicing (apply, msb, lsb, slice).
+// ============================================================
+
+module slice8 {
+    input a = UInt[8]
+    output lo = UInt[4]
+    output hi = UInt[4]
+    output b0 = Bool
+    output b3 = Bool
+    output m = Bool
+    output l = Bool
+    lo := a.slice[3, 0]
+    hi := a.slice[7, 4]
+    b0 := a.apply[0]
+    b3 := a.apply[3]
+    m := a.msb
+    l := a.lsb
+}
+
+def slice8Built: Option[CombCore] = lowerTopTree(slice8.create.tree)
+def slice8_lowers: Eq (builtIsSome slice8Built) true = rfl
+
+def builtOutBitsN[w: Nat](o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] w =
+    match o {
+        case Some(c) => coreOutBits[w] c env name
+        case None => zeros[w]
+    }
+
+def envSlice8(a: Vec[Boolean] 8): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => match str_eq(name, "a") {
+            case true => match coreBits8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => zeroVal (hBits w)
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def slice8_lo_ok(a: Vec[Boolean] 8): Eq (builtOutBitsN[4] slice8Built (envSlice8 a) "lo") (bitsSlice a 3 0) = rfl
+def slice8_hi_ok(a: Vec[Boolean] 8): Eq (builtOutBitsN[4] slice8Built (envSlice8 a) "hi") (bitsSlice a 7 4) = rfl
+def slice8_b0_ok(a: Vec[Boolean] 8): Eq (builtOutBool slice8Built (envSlice8 a) "b0") (bitsBitAt a 0) = rfl
+def slice8_b3_ok(a: Vec[Boolean] 8): Eq (builtOutBool slice8Built (envSlice8 a) "b3") (bitsBitAt a 3) = rfl
+def slice8_msb_ok(a: Vec[Boolean] 8): Eq (builtOutBool slice8Built (envSlice8 a) "m") (bitsBitAt a 7) = rfl
+def slice8_lsb_ok(a: Vec[Boolean] 8): Eq (builtOutBool slice8Built (envSlice8 a) "l") (bitsBitAt a 0) = rfl
+// ============================================================
+// S3d: typed concatenation (##) including Bool as one-bit.
+// ============================================================
+
+module cat8 {
+    input a = UInt[8]
+    input b = UInt[8]
+    input f = Bool
+    output y = UInt[16]
+    output z = UInt[9]
+    output w = UInt[9]
+    output bb = Bits[2]
+    y := a ## b
+    z := f ## a
+    w := a ## f
+    bb := f ## f
+}
+
+def cat8Built: Option[CombCore] = lowerTopTree(cat8.create.tree)
+def cat8_lowers: Eq (builtIsSome cat8Built) true = rfl
+
+def envCat8(a: Vec[Boolean] 8, b: Vec[Boolean] 8, f: Boolean): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => match str_eq(name, "f") {
+            case true => vBool f
+            case false => zeroVal hBool
+        }
+        case hBits(w) => match str_eq(name, "a") {
+            case true => match coreBits8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => match str_eq(name, "b") {
+                case true => match coreBits8Val[w] b {
+                    case Some(v) => v
+                    case None => zeroVal (hBits w)
+                }
+                case false => zeroVal (hBits w)
+            }
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def cat8_yy_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8, f: Boolean): Eq (builtOutBitsN[16] cat8Built (envCat8 a b f) "y") (concatBits a b) = rfl
+def cat8_bf_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8, f: Boolean): Eq (builtOutBitsN[9] cat8Built (envCat8 a b f) "z") (concatBits (word1Bits f) a) = rfl
+def cat8_fb_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8, f: Boolean): Eq (builtOutBitsN[9] cat8Built (envCat8 a b f) "w") (concatBits a (word1Bits f)) = rfl
+def cat8_bb_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8, f: Boolean): Eq (builtOutBitsN[2] cat8Built (envCat8 a b f) "bb") (concatBits (word1Bits f) (word1Bits f)) = rfl
+// ============================================================
+// S3d: typed unsigned resize (zero-extension / truncation).
+// Legacy Verilog still \`assign z = a;\` (context width); typed semantics
+// is explicit resizeUBits (low target bits, zero-fill above source width).
+// ============================================================
+
+module resize8 {
+    input a = UInt[8]
+    output z = UInt[12]
+    output t = UInt[4]
+    z := a.resize[12]
+    t := a.resize[4]
+}
+
+def resize8Built: Option[CombCore] = lowerTopTree(resize8.create.tree)
+def resize8_lowers: Eq (builtIsSome resize8Built) true = rfl
+
+def envResize8(a: Vec[Boolean] 8): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => match str_eq(name, "a") {
+            case true => match coreBits8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => zeroVal (hBits w)
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def resize8_zext_ok(a: Vec[Boolean] 8): Eq (builtOutBitsN[12] resize8Built (envResize8 a) "z") (resizeUBits a 12) = rfl
+def resize8_trunc_ok(a: Vec[Boolean] 8): Eq (builtOutBitsN[4] resize8Built (envResize8 a) "t") (resizeUBits a 4) = rfl
+println(fullAdder1_lowers)
+println(resize8_lowers)
+println(resize8_zext_ok(vec_replicate 8 true))
+println(resize8_trunc_ok(vec_replicate 8 true))
+println(cat8_lowers)
+println(cat8_yy_ok(vec_replicate 8 true, vec_replicate 8 false, true))
+println(cat8_fb_ok(vec_replicate 8 true, vec_replicate 8 false, true))
+println(slice8_lowers)
+println(slice8_lo_ok(vec_replicate 8 true))
+println(slice8_hi_ok(vec_replicate 8 true))
+println(slice8_b3_ok(vec_replicate 8 true))
+println(arith8_lowers)
+println(arith8_sum_ok(vec_replicate 8 true, vec_replicate 8 false))
+println(arith8_and_ok(vec_replicate 8 true, vec_replicate 8 true))
+println(arith8_lt_ok(vec_replicate 8 true, vec_replicate 8 false))
+println(switchMux_lowers)
+println(switchMux_ok(vec_replicate 8 true, vec_replicate 8 false, cons(false, cons(false, nil))))
+println(mux2_lowers)
+println(mux2_ok(vec_replicate 8 true, vec_replicate 8 false, true))
+println(boolMux_lowers)
+println(boolMux_ok(true, false, true))
+println(fullAdder1_ok(true, true, false))
+
+`
+          ),
+(e.file_hdl_param_adder =
+            `
+
+// ============================================================
+// S4: parametric (forall w) adder over a pure CombCore generator
+// ============================================================
+//
+// \`adderCore[w]\` is a plain CombCore value -- no module macro, no
+// builder-global state.  It is the word-level w-bit adder: one
+// eUBin(ubAdd) over the hBits w input signals "a"/"b", output "s".
+// \`adderLitCore[w] a b\` is the literal-baked variant: the two operands
+// are eBitsLit payloads, so the theorem can quantify over any
+// a, b : Vec[Boolean] w directly.
+//
+// The width trap: coreOutBits/coreOut compare the definition's HType
+// with the expected one through hTypeDecEq (hBits w) (hBits w), i.e.
+// natDecEq w w.  For a neutral w natDecEq recurses on w and is stuck
+// (engine issue B), so neither side of a direct rfl reduces.
+//
+// Proof route used here (no prelude change needed):
+//   1. natDecEq_same  : natDecEq n n = yes rfl, by induction on n
+//                       (succ case: cong natDecSucc of the IH, then
+//                       the second rfl is definitional because
+//                       natDecSucc (yes rfl) reduces to yes rfl);
+//   2. hTypeDecEqBitsSame : the same fact for hBits w, via a
+//                       Dec-level map and cong;
+//   3. coreWakeBits mirrors exactly the Option/Dec match shape of
+//                       coreOutBits; \`adderWakeEq\` proves by rfl that
+//                       coreOutBits equals coreWakeBits at the stuck
+//                       hTypeDecEq, and \`adderWakeStep\` rewrites that
+//                       Dec value to yes rfl with hTypeDecEqBitsSame;
+//   4. after the rewrite the yes branch (with its refl transport)
+//                       computes to the structural bitsAdd.
+//
+// Both forms are proved: the env-quantified \`adderSatisfies\`
+// (AdderSpec over every CoreEnv) and the explicit-vector
+// \`adderLit_correct\` (Eq (coreOutBits[w] ... ) (bitsAdd a b) = ...).
+// ============================================================
+
+// ---------- 1. width-neutral decidable equality reflexivity ----------
+
+// natDecEq n n is \`yes rfl\` for a variable n: induction on n; the
+// successor step needs no inversion of the stuck equality, only cong.
+def natDecEq_same(n: Nat): Eq (natDecEq n n) (yes rfl) =
+    match n {
+        case zero => rfl
+        case succ(k) => trans (cong natDecSucc (natDecEq_same k)) rfl
+    }
+
+// hTypeDecEq on (hBits w) (hBits w) reduces to a map over natDecEq w w.
+def hBitsDecStep[w: Nat](d: Dec[Eq w w]): Dec[Eq (hBits w) (hBits w)] =
+    match d {
+        case yes(e) => yes (cong (x => hBits x) e)
+        case no(neg) => no (htypeRefuteBitsWidth[w, w] neg)
+    }
+
+def hTypeDecEqBitsSame(w: Nat): Eq (hTypeDecEq (hBits w) (hBits w)) (yes rfl) =
+    trans (cong (d => hBitsDecStep[w] d) (natDecEq_same w)) rfl
+
+// Explicit yes value at a known width (used to state the wake rewrite).
+def yesBits[w: Nat]: Dec[Eq (hBits w) (hBits w)] = yes rfl
+
+// ---------- 2. the pure generator ----------
+
+// One eUBin(ubAdd) node over the hBits w input signals a, b.
+def adderRhs[w: Nat]: TExpr (hBits w) =
+    eUBin[w](ubAdd, eVar[hBits w] "a", eVar[hBits w] "b")
+
+def adderCore[w: Nat]: CombCore =
+    CombCore.mk("adder",
+        lcons(CoreSig.mk("a", hBits w, dIn),
+        lcons(CoreSig.mk("b", hBits w, dIn),
+        lcons(CoreSig.mk("s", hBits w, dOut), lnil))),
+        lcons(CoreDef.mk("s", hBits w, adderRhs[w]), lnil),
+        lnil)
+
+def bitsOfVal[w: Nat](v: HVal (hBits w)): Vec[Boolean] w = match v {
+    case vBits(_, bits) => bits
+}
+
+// The evaluator's eUBin arm: ubinVal ubAdd applied to the two hBits w
+// inputs read from the environment.
+def adderValue[w: Nat](env: CoreEnv): HVal (hBits w) =
+    ubinVal[w] ubAdd (env (hBits w) "a") (env (hBits w) "b")
+
+def AdderSpec[w: Nat](core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOutBits[w] core env "s") (bitsOfVal[w] (adderValue[w] env))
+
+// ---------- 3. the width-neutral wake around coreOutBits ----------
+
+// This is the Option/Dec match shape of coreOutBits (for the hBits w
+// output "s"), exposed as a function of the Dec value.  Its yes branch
+// uses the same castHVal transport and coreEvalQuery evaluation.
+def coreWakeOpt[w: Nat](core: CombCore, env: CoreEnv, e: TExpr (hBits w), d: Dec[Eq (hBits w) (hBits w)]): Option[HVal (hBits w)] =
+    match d {
+        case yes(h) => Some (castHVal[hBits w, hBits w] h (coreEvalQuery core env (qExpr e)))
+        case no(_) => None
+    }
+
+def coreWakeBits[w: Nat](core: CombCore, env: CoreEnv, e: TExpr (hBits w), d: Dec[Eq (hBits w) (hBits w)]): Vec[Boolean] w =
+    match coreWakeOpt[w] core env e d {
+        case None => zeros[w]
+        case Some(v) => bitsOfVal[w] v
+    }
+
+// By rfl: coreOutBits and coreWakeBits share the same stuck match.
+def adderWakeEq[w: Nat](env: CoreEnv):
+    Eq (coreOutBits[w] (adderCore[w]) env "s") (coreWakeBits[w] (adderCore[w]) env (adderRhs[w]) (hTypeDecEq (hBits w) (hBits w))) = rfl
+
+def adderWakeStep[w: Nat](env: CoreEnv):
+    Eq (coreWakeBits[w] (adderCore[w]) env (adderRhs[w]) (hTypeDecEq (hBits w) (hBits w))) (coreWakeBits[w] (adderCore[w]) env (adderRhs[w]) (yesBits[w])) =
+    cong (d => coreWakeBits[w] (adderCore[w]) env (adderRhs[w]) d) (hTypeDecEqBitsSame w)
+
+// After substituting yes rfl the transport reduces and evaluation gives
+// ubinVal ubAdd of the env inputs -- exactly the AdderSpec right side.
+def adderWakeYes[w: Nat](env: CoreEnv):
+    Eq (coreWakeBits[w] (adderCore[w]) env (adderRhs[w]) (yesBits[w])) (bitsOfVal[w] (adderValue[w] env)) = rfl
+
+def adderSatisfies[w: Nat](env: CoreEnv): AdderSpec[w] (adderCore[w]) env =
+    trans (adderWakeEq[w] env) (trans (adderWakeStep[w] env) (adderWakeYes[w] env))
+
+// ---------- 4. literal-baked variant: explicit a, b vectors ----------
+
+def adderLitRhs[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w): TExpr (hBits w) =
+    eUBin[w](ubAdd, eBitsLit(w, a), eBitsLit(w, b))
+
+def adderLitCore[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w): CombCore =
+    CombCore.mk("adderLit",
+        lcons(CoreSig.mk("s", hBits w, dOut), lnil),
+        lcons(CoreDef.mk("s", hBits w, adderLitRhs[w] a b), lnil),
+        lnil)
+
+def envEmpty: CoreEnv = t => name => zeroVal t
+
+def adderLitWakeEq[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w):
+    Eq (coreOutBits[w] (adderLitCore[w] a b) envEmpty "s") (coreWakeBits[w] (adderLitCore[w] a b) envEmpty (adderLitRhs[w] a b) (hTypeDecEq (hBits w) (hBits w))) = rfl
+
+def adderLitWakeStep[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w):
+    Eq (coreWakeBits[w] (adderLitCore[w] a b) envEmpty (adderLitRhs[w] a b) (hTypeDecEq (hBits w) (hBits w))) (coreWakeBits[w] (adderLitCore[w] a b) envEmpty (adderLitRhs[w] a b) (yesBits[w])) =
+    cong (d => coreWakeBits[w] (adderLitCore[w] a b) envEmpty (adderLitRhs[w] a b) d) (hTypeDecEqBitsSame w)
+
+def adderLitWakeYes[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w):
+    Eq (coreWakeBits[w] (adderLitCore[w] a b) envEmpty (adderLitRhs[w] a b) (yesBits[w])) (bitsAdd a b) = rfl
+
+def adderLit_correct[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w):
+    Eq (coreOutBits[w] (adderLitCore[w] a b) envEmpty "s") (bitsAdd a b) =
+    trans (adderLitWakeEq[w] a b) (trans (adderLitWakeStep[w] a b) (adderLitWakeYes[w] a b))
+
+// ---------- 5. validation of the generator's core at a concrete width ----------
+
+def isSomeCore(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+def adderCore8: CombCore = adderCore[8]
+def adderCore8_valid: Eq (isSomeCore (lowerValidatedCore "adder" adderCore8.sigs adderCore8.defs lnil)) true = rfl
+
+// literal-baked 8-bit core over concrete data also validates (and adds).
+def adderLit8: CombCore = adderLitCore[8] (natToBits[8] 200) (natToBits[8] 100)
+def adderLit8_valid: Eq (isSomeCore (lowerValidatedCore "adderLit" adderLit8.sigs adderLit8.defs lnil)) true = rfl
+
+// ---------- 6. bonus: parametric mux2Core(w) ----------
+
+// The same wake argument also gives a parametric mux2 (hBits w data).
+def mux2Rhs[w: Nat]: TExpr (hBits w) =
+    eMux(eVar[hBool] "sel", eVar[hBits w] "a", eVar[hBits w] "b")
+
+def mux2Core[w: Nat]: CombCore =
+    CombCore.mk("mux2",
+        lcons(CoreSig.mk("sel", hBool, dIn),
+        lcons(CoreSig.mk("a", hBits w, dIn),
+        lcons(CoreSig.mk("b", hBits w, dIn),
+        lcons(CoreSig.mk("y", hBits w, dOut), lnil)))),
+        lcons(CoreDef.mk("y", hBits w, mux2Rhs[w]), lnil),
+        lnil)
+
+// Mirror the evaluator's stuck match on the env sel value (then bitsOfVal).
+def mux2Pick[w: Nat](env: CoreEnv): HVal (hBits w) =
+    match env hBool "sel" {
+        case vBool(c) => match c {
+            case true => env (hBits w) "a"
+            case false => env (hBits w) "b"
+        }
+    }
+
+def mux2Val[w: Nat](env: CoreEnv): Vec[Boolean] w = bitsOfVal[w] (mux2Pick[w] env)
+
+def Mux2Spec[w: Nat](core: CombCore, env: CoreEnv): Type 0 =
+    Eq (coreOutBits[w] core env "y") (mux2Val[w] env)
+
+def mux2WakeEq[w: Nat](env: CoreEnv):
+    Eq (coreOutBits[w] (mux2Core[w]) env "y") (coreWakeBits[w] (mux2Core[w]) env (mux2Rhs[w]) (hTypeDecEq (hBits w) (hBits w))) = rfl
+
+def mux2WakeStep[w: Nat](env: CoreEnv):
+    Eq (coreWakeBits[w] (mux2Core[w]) env (mux2Rhs[w]) (hTypeDecEq (hBits w) (hBits w))) (coreWakeBits[w] (mux2Core[w]) env (mux2Rhs[w]) (yesBits[w])) =
+    cong (d => coreWakeBits[w] (mux2Core[w]) env (mux2Rhs[w]) d) (hTypeDecEqBitsSame w)
+
+def mux2WakeYes[w: Nat](env: CoreEnv):
+    Eq (coreWakeBits[w] (mux2Core[w]) env (mux2Rhs[w]) (yesBits[w])) (mux2Val[w] env) = rfl
+
+def mux2Satisfies[w: Nat](env: CoreEnv): Mux2Spec[w] (mux2Core[w]) env =
+    trans (mux2WakeEq[w] env) (trans (mux2WakeStep[w] env) (mux2WakeYes[w] env))
+
+// ---------- 7. concrete instantiations (proofs normalize to refl) ----------
+
+
+println("param adder ok")
+// env-quantified theorem at w=4 with the all-zero env.
+println(adderSatisfies[4] envEmpty)
+// explicit 4-bit vectors: 13 + 11 = 24 mod 16 = 8.
+println(adderLit_correct[4] (cons(true, cons(false, cons(true, cons(true, nil))))) (cons(true, cons(true, cons(false, cons(true, nil))))))
+println(adderCore8_valid)
+println(adderLit8_valid)
+// numeric sanity: bitsToNat (bitsAdd ...) = 8.
+println(bitsToNat (bitsAdd (cons(true, cons(false, cons(true, cons(true, nil))))) (cons(true, cons(true, cons(false, cons(true, nil)))))))
+println("mux2 param ok")
+println(mux2Satisfies[4] envEmpty)
+
+`
+          ),
+(e.file_hdl_print_fix =
+            `
+
+// ============================================================
+// typed-core print fix probe:
+//   1) eSIntLit(w,bits) must print a width-carrying signed literal.
+//      SInt[4] literal 9 is bit pattern 1001 = -7; it now prints
+//      \`4'sd9\` (\`$signed(9)\` would be a 32-bit +9).
+//   2) unsigned-semantics operators pin \`$unsigned(...)\` on their
+//      operands: after \`sa.asUInt\` the text still names the signed
+//      wire \`sa\`, so a bare \`(sa < sb)\` / \`(sa >> 1)\` would use
+//      Verilog's signed semantics for the operator.
+// ============================================================
+
+def isSomeCoreP(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+// ---- 1. sized signed literal in a comparison ----
+module sintLitCmp4 {
+    input s = SInt[4]
+    output lt0 = Bool
+    output lt9 = Bool
+    lt0 := s < 0
+    lt9 := s < 9
+}
+
+def sintLitCmp4Built: Option[CombCore] = lowerTopTree(sintLitCmp4.create.tree)
+def sintLitCmp4_lowers: Eq (isSomeCoreP sintLitCmp4Built) true = rfl
+
+def coreSInt4ValP[w: Nat](bits: Vec[Boolean] 4): Option[HVal (hSInt w)] =
+    match natDecEq w 4 {
+        case yes(h) => Some (castHVal[hSInt 4, hSInt w] (cong (x => hSInt x) (symm h)) (vSInt(4, bits)))
+        case no(_) => None
+    }
+
+def envLit4(s: Vec[Boolean] 4): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "s") {
+            case true => match coreSInt4ValP[w] s {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => zeroVal (hSInt w)
+        }
+    }
+
+def builtOutBoolP(o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Boolean =
+    match o {
+        case Some(c) => coreOutBool c env name
+        case None => false
+    }
+
+def SIntLit4Lt0Spec(s: Vec[Boolean] 4): Type 0 =
+    Eq (builtOutBoolP sintLitCmp4Built (envLit4 s) "lt0") (scmpBool[4] scLt s (natToBits[4] 0))
+def SIntLit4Lt9Spec(s: Vec[Boolean] 4): Type 0 =
+    Eq (builtOutBoolP sintLitCmp4Built (envLit4 s) "lt9") (scmpBool[4] scLt s (natToBits[4] 9))
+
+def sintLitCmp4_lt0_ok(s: Vec[Boolean] 4): SIntLit4Lt0Spec s = rfl
+def sintLitCmp4_lt9_ok(s: Vec[Boolean] 4): SIntLit4Lt9Spec s = rfl
+
+// ---- 2. unsigned compare / logical right shift after asUInt ----
+module sintCastCmpShr4 {
+    input sa = SInt[4]
+    input sb = SInt[4]
+    input sh = UInt[3]
+    output lt = Bool
+    output ge = Bool
+    output shr = UInt[4]
+    output shrv = UInt[4]
+    lt := sa.asUInt < sb.asUInt
+    ge := sa.asUInt >= sb.asUInt
+    shr := sa.asUInt >> 1
+    shrv := sa.asUInt |>> sh
+}
+
+def sintCastCmpShr4Built: Option[CombCore] = lowerTopTree(sintCastCmpShr4.create.tree)
+def sintCastCmpShr4_lowers: Eq (isSomeCoreP sintCastCmpShr4Built) true = rfl
+
+def coreBits3ValP[w: Nat](bits: Vec[Boolean] 3): Option[HVal (hBits w)] =
+    match natDecEq w 3 {
+        case yes(h) => Some (castHVal[hBits 3, hBits w] (cong (x => hBits x) (symm h)) (vBits(3, bits)))
+        case no(_) => None
+    }
+
+def envCast4(sa: Vec[Boolean] 4, sb: Vec[Boolean] 4, sh: Vec[Boolean] 3): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => match str_eq(name, "sh") {
+            case true => match coreBits3ValP[w] sh {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => zeroVal (hBits w)
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "sa") {
+            case true => match coreSInt4ValP[w] sa {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => match str_eq(name, "sb") {
+                case true => match coreSInt4ValP[w] sb {
+                    case Some(v) => v
+                    case None => zeroVal (hSInt w)
+                }
+                case false => zeroVal (hSInt w)
+            }
+        }
+    }
+
+def builtOutBitsP[w: Nat](o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] w =
+    match o {
+        case Some(c) => coreOutBits[w] c env name
+        case None => zeros[w]
+    }
+
+def CastCmpShr4LtSpec(sa: Vec[Boolean] 4, sb: Vec[Boolean] 4, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBoolP sintCastCmpShr4Built (envCast4 sa sb sh) "lt") (ucmpBits ucLt sa sb)
+def CastCmpShr4GeSpec(sa: Vec[Boolean] 4, sb: Vec[Boolean] 4, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBoolP sintCastCmpShr4Built (envCast4 sa sb sh) "ge") (ucmpBits ucGe sa sb)
+def CastCmpShr4ShrSpec(sa: Vec[Boolean] 4, sb: Vec[Boolean] 4, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBitsP[4] sintCastCmpShr4Built (envCast4 sa sb sh) "shr") (shiftRightBits sa 1)
+def CastCmpShr4ShrvSpec(sa: Vec[Boolean] 4, sb: Vec[Boolean] 4, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBitsP[4] sintCastCmpShr4Built (envCast4 sa sb sh) "shrv") (shiftRightBitsVar sa sh)
+
+def sintCastCmpShr4_lt_ok(sa: Vec[Boolean] 4, sb: Vec[Boolean] 4, sh: Vec[Boolean] 3): CastCmpShr4LtSpec sa sb sh = rfl
+def sintCastCmpShr4_ge_ok(sa: Vec[Boolean] 4, sb: Vec[Boolean] 4, sh: Vec[Boolean] 3): CastCmpShr4GeSpec sa sb sh = rfl
+def sintCastCmpShr4_shr_ok(sa: Vec[Boolean] 4, sb: Vec[Boolean] 4, sh: Vec[Boolean] 3): CastCmpShr4ShrSpec sa sb sh = rfl
+def sintCastCmpShr4_shrv_ok(sa: Vec[Boolean] 4, sb: Vec[Boolean] 4, sh: Vec[Boolean] 3): CastCmpShr4ShrvSpec sa sb sh = rfl
+
+// Top-level when conditions go through cirCondVL, whose eUCmp arm must keep the
+// same $unsigned pin (it drops only the redundant outer parentheses).
+module ucmpWhen4 {
+    input sa = SInt[4]
+    input sb = SInt[4]
+    output y = Bool
+    when (sa.asUInt < sb.asUInt) {
+        y := true
+    } otherwise {
+        y := false
+    }
+}
+
+println(moduleTreeVL(sintLitCmp4.create.tree))
+println(moduleTreeVL(sintCastCmpShr4.create.tree))
+println(moduleTreeVL(ucmpWhen4.create.tree))
+println(sintLitCmp4_lowers)
+println(sintLitCmp4_lt0_ok (natToBits[4] 8))
+println(sintLitCmp4_lt9_ok (natToBits[4] 8))
+println(sintLitCmp4_lt9_ok (natToBits[4] 9))
+println(sintCastCmpShr4_lowers)
+println(sintCastCmpShr4_lt_ok (natToBits[4] 8) (natToBits[4] 0) (natToBits[3] 1))
+println(sintCastCmpShr4_ge_ok (natToBits[4] 8) (natToBits[4] 0) (natToBits[3] 1))
+println(sintCastCmpShr4_shr_ok (natToBits[4] 8) (natToBits[4] 0) (natToBits[3] 1))
+println(sintCastCmpShr4_shrv_ok (natToBits[4] 15) (natToBits[4] 0) (natToBits[3] 3))
+
+`
+          ),
+(e.file_hdl_ripple_adder =
+            `
+
+// ============================================================
+// S5: bit-level ripple-carry adder over a pure CombCore generator
+//     with a ∀w correctness proof (L13a engine).
+// ============================================================
+//
+// \`rippleExpr[w] a b cin\` builds the typed gate network by structural
+// recursion on the width w: one full-adder column per bit (eXor for the
+// sum, eAnd/eOr for the majority carry), the carry expression threaded
+// into the next column, the column sums joined with eWord1/eConcat.
+// \`rippleCore[w] a b cin\` packages the resulting two expressions as a
+// small CombCore: outputs \`sum : hBits w\` and \`cout : hBool\`.  It is a
+// plain value: no module macro, no builder-global state.  The operand
+// bits are literal-baked (eBool), so the generated core has no inputs
+// and its denotation is closed under \`envEmpty\`.
+//
+// Semantic model (textbook Boolean ripple): \`rippleGo[w] cin a b\` has
+// the same column recurrence and returns (sum bits, carry out).
+// Proved for every width w:
+//   rippleSum_correct          : coreOutBits[w] ... "sum"  = (rippleGo ...)._1
+//   rippleCarry_correct        : coreOutBool  ... "cout" = (rippleGo ...)._2
+//   rippleGo_bitsAddWithCarry  : (rippleGo ...)._1 = bitsAddWithCarry a b cin
+//   rippleSum_eq_bitsAdd       : (cin = false) sum output = bitsAdd a b
+//   rippleGo_arith / rippleArith :
+//     bitsToNat sum + pow2 w * bool_to_nat cout = bitsToNat a + bitsToNat b + cin
+//   rippleArith_noCin : (cin = false) bitsToNat (bitsAdd a b) + 2^w * cout = a + b
+//
+// Proof outline:
+//   * listToBits_bitsToList / concatBits_word1 relate the evaluator's
+//     list-representation concat to Vec cons (roundtrip);
+//   * evalBoolXor/And/Or, evalWord1, evalBitsConcat commute the
+//     evaluator over a gate node (proved by a value-level case split on
+//     the HVal arguments, so the neutral match normal form is preserved);
+//   * rippleExprEval (and rippleExprEvalCout) is a structural induction
+//     on w: the column sum is concatBits of the tail's sum and the new
+//     sum bit; the carry is the head full-adder majority; rippleGo has
+//     the same shape;
+//   * coreOutBits uses hTypeDecEq (hBits w) (hBits w) = natDecEq w w,
+//     which is stuck for a neutral w.  As in hdl_param_adder.typort we
+//     wake that Dec: natDecEq_same + hBitsDecStep + a shape-matching
+//     coreWakeBits wrappers rewrite it to \`yes rfl\`, after which the
+//     evaluator computes.  rippleSumWakeEq/WakeStep/WakeYes carry this
+//     out; coreOutBool needs no wake (hTypeDecEq hBool hBool is yes rfl).
+//   * rippleGo_bitsAddWithCarry is a second structural induction showing
+//     the Boolean model coincides with the prelude's List-based adder;
+//   * §10 re-uses the hand-written Peano arithmetic lemmas of
+//     adder_proof.typort (via the local to_nat = bitsToNat view) to add
+//     the positional-value contract for the generated core.
+//
+// No trusted/axiom, no prelude change, no special-casing.
+// ============================================================
+
+// ---------- 1. bit-level TExpr generator (recursion on the width) ----------
+struct RipplePair[w: Nat] {
+    sum: TExpr (hBits w)
+    cout: TExpr hBool
+}
+
+def rippleExpr[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w, cin: TExpr hBool): RipplePair[w] =
+    match w {
+        case zero => RipplePair.mk(eBitsLit(0, nil), cin)
+        case succ(k) => match (a, b) {
+            case (cons(ah, at), cons(bh, bt)) =>
+                let p: TExpr hBool = eXor(eBool(ah), eBool(bh));
+                let s: TExpr hBool = eXor(p, cin);
+                let c: TExpr hBool = eOr(eAnd(eBool(ah), eBool(bh)), eAnd(cin, p));
+                let inner: RipplePair[k] = rippleExpr[k](at, bt, c);
+                RipplePair.mk(eConcat(inner.sum, eWord1(s)), inner.cout)
+        }
+    }
+
+def rippleCore[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w, cin: Boolean): CombCore =
+    let re: RipplePair[w] = rippleExpr[w] a b (eBool(cin));
+    CombCore.mk("ripple",
+        lcons(CoreSig.mk("sum", hBits w, dOut),
+        lcons(CoreSig.mk("cout", hBool, dOut), lnil)),
+        lcons(CoreDef.mk("sum", hBits w, re.sum),
+        lcons(CoreDef.mk("cout", hBool, re.cout), lnil)),
+        lnil)
+
+// ---------- 2. Boolean ripple semantic model ----------
+
+def rippleGo[w: Nat](cin: Boolean, a: Vec[Boolean] w, b: Vec[Boolean] w): Tuple2[Vec[Boolean] w, Boolean] =
+    match w {
+        case zero => (nil, cin)
+        case succ(k) => match (a, b) {
+            case (cons(ah, at), cons(bh, bt)) =>
+                let p = ah ^ bh;
+                let s = p ^ cin;
+                let c = (ah && bh) || (cin && p);
+                let inner = rippleGo[k](c, at, bt);
+                (cons(s, inner._1), inner._2)
+        }
+    }
+
+// The empty environment is all the closed (literal-baked) cores need.
+def envEmpty: CoreEnv = t => name => zeroVal t
+def hvalBits[w: Nat](v: HVal (hBits w)): Vec[Boolean] w = match v {
+    case vBits(_, bits) => bits
+}
+
+// ---------- 3. list/Vec roundtrip and the concat-with-one-bit lemma ----------
+
+def listToBits_bitsToList[w: Nat](v: Vec[Boolean] w): Eq (listToBits[w] (bitsToList v)) v =
+    match w {
+        case zero => match v { case nil => rfl }
+        case succ(k) => match v {
+            case cons(b, xs) => cong (x => cons(b, x)) (listToBits_bitsToList[k] xs)
+        }
+    }
+
+def concatBits_word1[k: Nat](xs: Vec[Boolean] k, b: Boolean): Eq (concatBits xs (word1Bits b)) (cons(b, xs)) =
+    trans rfl (cong (x => cons(b, x)) (listToBits_bitsToList[k] xs))
+
+// ---------- 4. evaluator commutation lemmas ----------
+//
+// The evaluator returns a neutral match when an operand is a stuck HVal.
+// These value-level lemmas mirror that exact normal form: they case-split
+// on the HVal arguments while the arguments are variables, then are
+// instantiated at the evaluator's results.
+
+def evalBoolExpr(core: CombCore, env: CoreEnv, e: TExpr hBool): Boolean =
+    match coreEvalQuery core env (qExpr e) {
+        case vBool(b) => b
+    }
+
+def unvalH(v: HVal hBool): Boolean = match v {
+    case vBool(b) => b
+}
+
+def xorMatchVal(t: HVal hBool, u: HVal hBool): HVal hBool = match t {
+    case vBool(x) => match u { case vBool(y) => vBool(x ^ y) }
+}
+def andMatchVal(t: HVal hBool, u: HVal hBool): HVal hBool = match t {
+    case vBool(x) => match u { case vBool(y) => vBool(x && y) }
+}
+def orMatchVal(t: HVal hBool, u: HVal hBool): HVal hBool = match t {
+    case vBool(x) => match u { case vBool(y) => vBool(x || y) }
+}
+def word1MatchVal(t: HVal hBool): HVal (hBits 1) = match t {
+    case vBool(b) => vBits(1, word1Bits b)
+}
+def concatMatchVal[l: Nat, r: Nat](t: HVal (hBits l), u: HVal (hBits r)): HVal (hBits (l + r)) = match t {
+    case vBits(_, xa) => match u { case vBits(_, xb) => vBits((l + r), concatBits xa xb) }
+}
+
+def xorEvalGen(t: HVal hBool, u: HVal hBool): Eq (unvalH (xorMatchVal t u)) ((unvalH t) ^ (unvalH u)) =
+    match t { case vBool(x) => match u { case vBool(y) => rfl } }
+def andEvalGen(t: HVal hBool, u: HVal hBool): Eq (unvalH (andMatchVal t u)) ((unvalH t) && (unvalH u)) =
+    match t { case vBool(x) => match u { case vBool(y) => rfl } }
+def orEvalGen(t: HVal hBool, u: HVal hBool): Eq (unvalH (orMatchVal t u)) ((unvalH t) || (unvalH u)) =
+    match t { case vBool(x) => match u { case vBool(y) => rfl } }
+def word1EvalGen(t: HVal hBool): Eq (hvalBits (word1MatchVal t)) (word1Bits (unvalH t)) =
+    match t { case vBool(b) => rfl }
+def concatEvalGen[l: Nat, r: Nat](t: HVal (hBits l), u: HVal (hBits r)): Eq (hvalBits (concatMatchVal[l, r] t u)) (concatBits (hvalBits t) (hvalBits u)) =
+    match t { case vBits(_, xa) => match u { case vBits(_, xb) => rfl } }
+
+def evalBoolXor(core: CombCore, env: CoreEnv, a: TExpr hBool, b: TExpr hBool): Eq (evalBoolExpr core env (eXor(a, b))) ((evalBoolExpr core env a) ^ (evalBoolExpr core env b)) =
+    xorEvalGen (coreEvalQuery core env (qExpr a)) (coreEvalQuery core env (qExpr b))
+def evalBoolAnd(core: CombCore, env: CoreEnv, a: TExpr hBool, b: TExpr hBool): Eq (evalBoolExpr core env (eAnd(a, b))) ((evalBoolExpr core env a) && (evalBoolExpr core env b)) =
+    andEvalGen (coreEvalQuery core env (qExpr a)) (coreEvalQuery core env (qExpr b))
+def evalBoolOr(core: CombCore, env: CoreEnv, a: TExpr hBool, b: TExpr hBool): Eq (evalBoolExpr core env (eOr(a, b))) ((evalBoolExpr core env a) || (evalBoolExpr core env b)) =
+    orEvalGen (coreEvalQuery core env (qExpr a)) (coreEvalQuery core env (qExpr b))
+def evalWord1(core: CombCore, env: CoreEnv, e: TExpr hBool): Eq (hvalBits (coreEvalQuery core env (qExpr (eWord1(e))))) (word1Bits (evalBoolExpr core env e)) =
+    word1EvalGen (coreEvalQuery core env (qExpr e))
+def evalBitsConcat[l: Nat, r: Nat](core: CombCore, env: CoreEnv, a: TExpr (hBits l), b: TExpr (hBits r)): Eq (hvalBits (coreEvalQuery core env (qExpr (eConcat(a, b))))) (concatBits (hvalBits (coreEvalQuery core env (qExpr a))) (hvalBits (coreEvalQuery core env (qExpr b)))) =
+    concatEvalGen[l, r] (coreEvalQuery core env (qExpr a)) (coreEvalQuery core env (qExpr b))
+
+// The carry expression's evaluation is the majority function.
+def evalCarryEq(core: CombCore, env: CoreEnv, ah: Boolean, bh: Boolean, cin: TExpr hBool):
+    Eq (evalBoolExpr core env (eOr(eAnd(eBool(ah), eBool(bh)), eAnd(cin, eXor(eBool(ah), eBool(bh)))))) ((ah && bh) || ((evalBoolExpr core env cin) && (ah ^ bh))) =
+    let e1: Eq (evalBoolExpr core env (eOr(eAnd(eBool(ah), eBool(bh)), eAnd(cin, eXor(eBool(ah), eBool(bh)))))) ((evalBoolExpr core env (eAnd(eBool(ah), eBool(bh)))) || (evalBoolExpr core env (eAnd(cin, eXor(eBool(ah), eBool(bh)))))) = evalBoolOr core env (eAnd(eBool(ah), eBool(bh))) (eAnd(cin, eXor(eBool(ah), eBool(bh))));
+    let e2: Eq (evalBoolExpr core env (eAnd(eBool(ah), eBool(bh)))) (ah && bh) = evalBoolAnd core env (eBool(ah)) (eBool(bh));
+    let e3: Eq (evalBoolExpr core env (eAnd(cin, eXor(eBool(ah), eBool(bh))))) ((evalBoolExpr core env cin) && (evalBoolExpr core env (eXor(eBool(ah), eBool(bh))))) = evalBoolAnd core env cin (eXor(eBool(ah), eBool(bh)));
+    let e4: Eq (evalBoolExpr core env (eXor(eBool(ah), eBool(bh)))) (ah ^ bh) = evalBoolXor core env (eBool(ah)) (eBool(bh));
+    let e5: Eq (evalBoolExpr core env (eAnd(cin, eXor(eBool(ah), eBool(bh))))) ((evalBoolExpr core env cin) && (ah ^ bh)) = trans e3 (cong (x => (evalBoolExpr core env cin) && x) e4);
+    trans e1 (trans (cong (x => x || (evalBoolExpr core env (eAnd(cin, eXor(eBool(ah), eBool(bh)))))) e2) (cong (y => (ah && bh) || y) e5))
+// ---------- 5. induction on w: expression evaluation = rippleGo ----------
+
+def rippleExprEval[w: Nat](core: CombCore, env: CoreEnv, a: Vec[Boolean] w, b: Vec[Boolean] w, cin: TExpr hBool):
+    Eq (hvalBits (coreEvalQuery core env (qExpr ((rippleExpr[w] a b cin).sum)))) ((rippleGo[w] (evalBoolExpr core env cin) a b)._1) =
+    match w {
+        case zero => rfl
+        case succ(k) => match (a, b) {
+            case (cons(ah, at), cons(bh, bt)) =>
+                let pv: Boolean = ah ^ bh;
+                let cinval: Boolean = evalBoolExpr core env cin;
+                let sval: Boolean = pv ^ cinval;
+                let cval: Boolean = (ah && bh) || (cinval && pv);
+                let sExpr: TExpr hBool = eXor(eXor(eBool(ah), eBool(bh)), cin);
+                let ce: TExpr hBool = eOr(eAnd(eBool(ah), eBool(bh)), eAnd(cin, eXor(eBool(ah), eBool(bh))));
+                let xa: Vec[Boolean] k = hvalBits (coreEvalQuery core env (qExpr ((rippleExpr[k] at bt ce).sum)));
+                let ih: Eq xa ((rippleGo[k] (evalBoolExpr core env ce) at bt)._1) = rippleExprEval[k](core, env, at, bt, ce);
+                let sx1: Eq (evalBoolExpr core env sExpr) ((evalBoolExpr core env (eXor(eBool(ah), eBool(bh)))) ^ cinval) = evalBoolXor core env (eXor(eBool(ah), eBool(bh))) cin;
+                let sx2: Eq (evalBoolExpr core env (eXor(eBool(ah), eBool(bh)))) pv = evalBoolXor core env (eBool(ah)) (eBool(bh));
+                let eS: Eq (evalBoolExpr core env sExpr) sval = trans sx1 (cong (x => x ^ cinval) sx2);
+                let eC4: Eq (evalBoolExpr core env ce) ((ah && bh) || (cinval && pv)) = evalCarryEq core env ah bh cin;
+                let ih2: Eq xa ((rippleGo[k] cval at bt)._1) = trans ih (cong (v => (rippleGo[k] v at bt)._1) eC4);
+                let e1: Eq (hvalBits (coreEvalQuery core env (qExpr ((rippleExpr[w] a b cin).sum)))) (concatBits xa (hvalBits (coreEvalQuery core env (qExpr (eWord1(sExpr)))))) = evalBitsConcat core env ((rippleExpr[k] at bt ce).sum) (eWord1(sExpr));
+                let e2: Eq (concatBits xa (hvalBits (coreEvalQuery core env (qExpr (eWord1(sExpr)))))) (concatBits xa (word1Bits (evalBoolExpr core env sExpr))) = cong (v => concatBits xa v) (evalWord1 core env sExpr);
+                let e3: Eq (concatBits xa (word1Bits (evalBoolExpr core env sExpr))) (concatBits xa (word1Bits sval)) = cong (v => concatBits xa (word1Bits v)) eS;
+                let e4: Eq (concatBits xa (word1Bits sval)) (cons(sval, xa)) = concatBits_word1[k] xa sval;
+                let e5: Eq (cons(sval, xa)) (cons(sval, (rippleGo[k] cval at bt)._1)) = cong (x => cons(sval, x)) ih2;
+                trans e1 (trans e2 (trans e3 (trans e4 (trans e5 rfl))))
+        }
+    }
+
+// ---------- 6. the Boolean model is the prelude structural adder ----------
+
+def rippleGo_bitsAddWithCarry[w: Nat](cin: Boolean, a: Vec[Boolean] w, b: Vec[Boolean] w):
+    Eq ((rippleGo[w] cin a b)._1) (bitsAddWithCarry a b cin) =
+    match w {
+        case zero => rfl
+        case succ(k) => match (a, b) {
+            case (cons(ah, at), cons(bh, bt)) =>
+                let p: Boolean = ah ^ bh;
+                let s: Boolean = p ^ cin;
+                let c: Boolean = (ah && bh) || (cin && p);
+                let ih: Eq ((rippleGo[k] c at bt)._1) (bitsAddWithCarry at bt c) = rippleGo_bitsAddWithCarry[k] c at bt;
+                cong (x => cons(s, x)) ih
+        }
+    }
+
+// The carry-out induction: every column's carry is the majority of its
+// three inputs, and the tail's carry is the induction hypothesis.
+def rippleExprEvalCout[w: Nat](core: CombCore, env: CoreEnv, a: Vec[Boolean] w, b: Vec[Boolean] w, cin: TExpr hBool):
+    Eq (unvalH (coreEvalQuery core env (qExpr ((rippleExpr[w] a b cin).cout)))) ((rippleGo[w] (evalBoolExpr core env cin) a b)._2) =
+    match w {
+        case zero => rfl
+        case succ(k) => match (a, b) {
+            case (cons(ah, at), cons(bh, bt)) =>
+                let ce: TExpr hBool = eOr(eAnd(eBool(ah), eBool(bh)), eAnd(cin, eXor(eBool(ah), eBool(bh))));
+                let pv: Boolean = ah ^ bh;
+                let cinval: Boolean = evalBoolExpr core env cin;
+                let cval: Boolean = (ah && bh) || (cinval && pv);
+                let ih: Eq (unvalH (coreEvalQuery core env (qExpr ((rippleExpr[k] at bt ce).cout)))) ((rippleGo[k] (evalBoolExpr core env ce) at bt)._2) = rippleExprEvalCout[k](core, env, at, bt, ce);
+                let eC4: Eq (evalBoolExpr core env ce) cval = evalCarryEq core env ah bh cin;
+                trans ih (cong (v => (rippleGo[k] v at bt)._2) eC4)
+        }
+    }
+
+// ---------- 7. width-neutral coreOutBits wake ----------
+
+def natDecEq_same(n: Nat): Eq (natDecEq n n) (yes rfl) =
+    match n {
+        case zero => rfl
+        case succ(k) => trans (cong natDecSucc (natDecEq_same k)) rfl
+    }
+
+def hBitsDecStep[w: Nat](d: Dec[Eq w w]): Dec[Eq (hBits w) (hBits w)] =
+    match d {
+        case yes(e) => yes (cong (x => hBits x) e)
+        case no(neg) => no (htypeRefuteBitsWidth[w, w] neg)
+    }
+
+def hTypeDecEqBitsSame(w: Nat): Eq (hTypeDecEq (hBits w) (hBits w)) (yes rfl) =
+    trans (cong (d => hBitsDecStep[w] d) (natDecEq_same w)) rfl
+
+def yesBits[w: Nat]: Dec[Eq (hBits w) (hBits w)] = yes rfl
+
+def coreWakeOpt[w: Nat](core: CombCore, env: CoreEnv, e: TExpr (hBits w), d: Dec[Eq (hBits w) (hBits w)]): Option[HVal (hBits w)] =
+    match d {
+        case yes(h) => Some (castHVal[hBits w, hBits w] h (coreEvalQuery core env (qExpr e)))
+        case no(_) => None
+    }
+
+def coreWakeBits[w: Nat](core: CombCore, env: CoreEnv, e: TExpr (hBits w), d: Dec[Eq (hBits w) (hBits w)]): Vec[Boolean] w =
+    match coreWakeOpt[w] core env e d {
+        case None => zeros[w]
+        case Some(v) => hvalBits[w] v
+    }
+
+def rippleSumWakeEq[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w, cin: Boolean):
+    Eq (coreOutBits[w] (rippleCore[w] a b cin) envEmpty "sum") (coreWakeBits[w] (rippleCore[w] a b cin) envEmpty ((rippleExpr[w] a b (eBool cin)).sum) (hTypeDecEq (hBits w) (hBits w))) = rfl
+
+def rippleSumWakeStep[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w, cin: Boolean):
+    Eq (coreWakeBits[w] (rippleCore[w] a b cin) envEmpty ((rippleExpr[w] a b (eBool cin)).sum) (hTypeDecEq (hBits w) (hBits w))) (coreWakeBits[w] (rippleCore[w] a b cin) envEmpty ((rippleExpr[w] a b (eBool cin)).sum) (yesBits[w])) =
+    cong (d => coreWakeBits[w] (rippleCore[w] a b cin) envEmpty ((rippleExpr[w] a b (eBool cin)).sum) d) (hTypeDecEqBitsSame w)
+
+def rippleSumWakeYes[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w, cin: Boolean):
+    Eq (coreWakeBits[w] (rippleCore[w] a b cin) envEmpty ((rippleExpr[w] a b (eBool cin)).sum) (yesBits[w])) ((rippleGo[w] cin a b)._1) =
+    rippleExprEval (rippleCore[w] a b cin) envEmpty a b (eBool cin)
+
+// ---------- 8. ∀w correctness of the generated core ----------
+
+def rippleSum_correct[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w, cin: Boolean):
+    Eq (coreOutBits[w] (rippleCore[w] a b cin) envEmpty "sum") ((rippleGo[w] cin a b)._1) =
+    trans (rippleSumWakeEq[w] a b cin) (trans (rippleSumWakeStep[w] a b cin) (rippleSumWakeYes[w] a b cin))
+
+def rippleCarry_correct[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w, cin: Boolean):
+    Eq (coreOutBool (rippleCore[w] a b cin) envEmpty "cout") ((rippleGo[w] cin a b)._2) =
+    rippleExprEvalCout (rippleCore[w] a b cin) envEmpty a b (eBool cin)
+
+def rippleSum_eq_bitsAdd[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w):
+    Eq (coreOutBits[w] (rippleCore[w] a b false) envEmpty "sum") (bitsAdd a b) =
+    trans (rippleSum_correct[w] a b false) (rippleGo_bitsAddWithCarry[w] false a b)
+
+// ---------- 9. concrete validation and numeric sanity ----------
+
+def isSomeCore(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+def a4: Vec[Boolean] 4 = cons(true, cons(false, cons(true, cons(true, nil))))
+def b4: Vec[Boolean] 4 = cons(true, cons(true, cons(false, cons(true, nil))))
+def ripple4Core: CombCore = rippleCore[4] a4 b4 false
+def ripple4_valid: Eq (isSomeCore (lowerValidatedCore "ripple" ripple4Core.sigs ripple4Core.defs lnil)) true = rfl
+def ripple4_sum_ok: Eq (coreOutBits[4] ripple4Core envEmpty "sum") (bitsAdd a4 b4) = rippleSum_eq_bitsAdd[4] a4 b4
+def ripple4_carry_ok: Eq (coreOutBool ripple4Core envEmpty "cout") ((rippleGo[4] false a4 b4)._2) = rippleCarry_correct[4] a4 b4 false
+
+def a15: Vec[Boolean] 4 = natToBits[4] 15
+def b1: Vec[Boolean] 4 = natToBits[4] 1
+def ripple15Core: CombCore = rippleCore[4] a15 b1 false
+def ripple15_sum_ok: Eq (coreOutBits[4] ripple15Core envEmpty "sum") (bitsAdd a15 b1) = rippleSum_eq_bitsAdd[4] a15 b1
+
+def a8: Vec[Boolean] 8 = natToBits[8] 200
+def b8: Vec[Boolean] 8 = natToBits[8] 100
+def ripple8Core: CombCore = rippleCore[8] a8 b8 false
+def ripple8_valid: Eq (isSomeCore (lowerValidatedCore "ripple" ripple8Core.sigs ripple8Core.defs lnil)) true = rfl
+
+println("ripple adder ok")
+println(rippleSum_eq_bitsAdd[4] a4 b4)
+println(rippleSum_correct[4] a4 b4 false)
+println(rippleCarry_correct[4] a4 b4 false)
+println(ripple4_valid)
+println(ripple8_valid)
+println(bitsToNat (coreOutBits[4] ripple4Core envEmpty "sum"))
+println(coreOutBool ripple4Core envEmpty "cout")
+println(bitsToNat (coreOutBits[4] ripple15Core envEmpty "sum"))
+println(coreOutBool ripple15Core envEmpty "cout")
+println(bitsToNat (coreOutBits[8] ripple8Core envEmpty "sum"))
+println(coreOutBool ripple8Core envEmpty "cout")
+println(rippleSum_eq_bitsAdd[0] nil nil)
+// ---------- 10. numeric contract: bitsToNat sum + 2^w * carry = bitsToNat a + bitsToNat b + cin ----------
+//
+// rippleGo_arith (and its core-level wrapper rippleArith / rippleArith_noCin)
+// is the positional-value contract for the generated ripple adder.  The
+// arithmetic lemmas (add_swap, double_distrib, vec_step, ...) are the same
+// hand-written Peano identities as examples/adder_proof.typort.  \`to_nat\` is
+// that example's name for the prelude's bitsToNat.
+
+def pow2(n: Nat): Nat =
+    match n {
+        case zero => 1
+        case succ(m) => double(pow2(m))
+    }
+
+def to_nat[len: Nat](v: Vec[Boolean] len): Nat =
+    match v {
+        case nil => 0
+        case cons(b, rest) => double(to_nat(rest)) + bool_to_nat(b)
+    }
+
+def full_adder(ci: Boolean, a: Boolean, b: Boolean): Tuple2[Boolean, Boolean] =
+    ((a ^ b) ^ ci, (a & b) | (a & ci) | (b & ci))
+
+def add_right_eq[a: Nat, b: Nat, c: Nat](h: Eq a b): Eq (a + c) (b + c) =
+    cong2 nat_add h rfl
+
+def add_left_eq[a: Nat, b: Nat, c: Nat](h: Eq a b): Eq (c + a) (c + b) =
+    cong2 nat_add rfl h
+
+// add_swap: (x+y)+z = (x+z)+y — swap the last two addends.
+def add_swap(x: Nat, y: Nat, z: Nat): Eq ((x + y) + z) ((x + z) + y) =
+    calc {
+        (x + y) + z = x + (y + z) by add_assoc(x, y, z)
+        x + (y + z) = x + (z + y) by add_left_eq(add_comm(y, z))
+        x + (z + y) = (x + z) + y by symm(add_assoc(x, z, y))
+    }
+
+// add_medial: (x+y)+(z+w) = (x+z)+(y+w) — swap the two middle addends.
+def add_medial(x: Nat, y: Nat, z: Nat, w: Nat):
+    Eq ((x + y) + (z + w)) ((x + z) + (y + w)) =
+    calc {
+        (x + y) + (z + w) = ((x + y) + z) + w by symm(add_assoc(x + y, z, w))
+        ((x + y) + z) + w = ((x + z) + y) + w by add_right_eq(add_swap(x, y, z))
+        ((x + z) + y) + w = (x + z) + (y + w) by add_assoc(x + z, y, w)
+    }
+
+// double_distrib: double(x + y) = double(x) + double(y).
+// double(n) is n + n, so this is the medial law at (x, y, x, y).
+def double_distrib(x: Nat, y: Nat): Eq (double(x + y)) (double(x) + double(y)) =
+    add_medial(x, y, x, y)
+
+// double_mul: double(x) * z = double(x * z) — push the doubling through *.
+def double_mul(x: Nat, z: Nat): Eq(double(x)*z, double(x*z)) =
+    calc {
+        double(x) * z = z * (x + x) by mul_comm(double(x), z)
+        z * (x + x) = z * x + z * x by mul_distrib_left(z, x, x)
+        z * x + z * x = x * z + x * z by cong2 nat_add (mul_comm(z, x)) (mul_comm(z, x))
+    }
+
+// The one-bit full adder: sum + 2*carry = a + b + ci, checked for all 8 inputs.
+def full_adder_ok(ci: Boolean, a: Boolean, b: Boolean):
+    Eq(bool_to_nat(full_adder(ci, a, b)._1) + double(bool_to_nat(full_adder(ci, a, b)._2)),
+       bool_to_nat(a) + bool_to_nat(b) + bool_to_nat(ci)) =
+    match (ci, a, b) {
+        case (false, false, false) => rfl
+        case (false, false, true) => rfl
+        case (false, true, false) => rfl
+        case (false, true, true) => rfl
+        case (true, false, false) => rfl
+        case (true, false, true) => rfl
+        case (true, true, false) => rfl
+        case (true, true, true) => rfl
+    }
+
+// double_step: double the induction hypothesis without changing its meaning.
+def double_step(m: Nat, sum_x: Nat, carry_s: Nat, result_r: Nat,
+                h: Eq (sum_x + pow2(m) * carry_s) result_r):
+    Eq (double(sum_x) + double(pow2(m)) * carry_s) (double(result_r)) =
+    calc {
+        double(sum_x) + double(pow2(m)) * carry_s = double(sum_x) + double(pow2(m) * carry_s) by add_left_eq(double_mul(pow2(m), carry_s))
+        double(sum_x) + double(pow2(m) * carry_s) = double(sum_x + pow2(m) * carry_s) by symm(double_distrib(sum_x, pow2(m) * carry_s))
+        double(sum_x + pow2(m) * carry_s) = double(result_r) by cong(double, h)
+    }
+
+// double_step_s: the same, with an arbitrary sum bit added to the left side.
+def double_step_s(m: Nat, sum_x: Nat, carry_s: Nat, result_r: Nat, s: Nat,
+                  h: Eq (sum_x + pow2(m) * carry_s) result_r):
+    Eq ((double(sum_x) + s) + double(pow2(m)) * carry_s) (double(result_r) + s) =
+    calc {
+        (double(sum_x) + s) + double(pow2(m)) * carry_s = (double(sum_x) + double(pow2(m)) * carry_s) + s by add_swap(double(sum_x), s, double(pow2(m)) * carry_s)
+        (double(sum_x) + double(pow2(m)) * carry_s) + s = double(result_r) + s by add_right_eq(double_step(m, sum_x, carry_s, result_r, h))
+    }
+
+// column_plug: use the one-bit identity on the head column.
+def column_plug(nat_a: Nat, nat_b: Nat, bit_a: Nat, bit_b: Nat, bit_c: Nat, carry_o: Nat, sum_bit: Nat,
+                bit: Eq (sum_bit + double(carry_o)) (bit_a + bit_b + bit_c)):
+    Eq(double(nat_a + nat_b + carry_o) + sum_bit,
+       (double(nat_a) + double(nat_b)) + (bit_a + bit_b + bit_c)) =
+    calc {
+        double(nat_a + nat_b + carry_o) + sum_bit = (double(nat_a + nat_b) + double(carry_o)) + sum_bit by add_right_eq(double_distrib(nat_a + nat_b, carry_o))
+        (double(nat_a + nat_b) + double(carry_o)) + sum_bit = double(nat_a + nat_b) + (double(carry_o) + sum_bit) by add_assoc(double(nat_a + nat_b), double(carry_o), sum_bit)
+        double(nat_a + nat_b) + (double(carry_o) + sum_bit) = double(nat_a + nat_b) + (sum_bit + double(carry_o)) by add_left_eq(add_comm(double(carry_o), sum_bit))
+        double(nat_a + nat_b) + (sum_bit + double(carry_o)) = double(nat_a + nat_b) + (bit_a + bit_b + bit_c) by add_left_eq(bit)
+        double(nat_a + nat_b) + (bit_a + bit_b + bit_c) = (double(nat_a) + double(nat_b)) + (bit_a + bit_b + bit_c) by add_right_eq(double_distrib(nat_a, nat_b))
+    }
+
+// column_regroup: reassociate the right-hand side into the goal's shape:
+//   (double(a) + double(b)) + (x + y + z) = (double(a) + x) + (double(b) + y) + z.
+def column_regroup(nat_a: Nat, nat_b: Nat, bit_a: Nat, bit_b: Nat, bit_c: Nat):
+    Eq((double(nat_a) + double(nat_b)) + (bit_a + bit_b + bit_c),
+       (double(nat_a) + bit_a) + (double(nat_b) + bit_b) + bit_c) =
+    calc {
+        (double(nat_a) + double(nat_b)) + (bit_a + bit_b + bit_c) = ((double(nat_a) + double(nat_b)) + (bit_a + bit_b)) + bit_c by symm(add_assoc(double(nat_a) + double(nat_b), bit_a + bit_b, bit_c))
+        ((double(nat_a) + double(nat_b)) + (bit_a + bit_b)) + bit_c = (((double(nat_a) + double(nat_b)) + bit_a) + bit_b) + bit_c by add_right_eq(symm(add_assoc(double(nat_a) + double(nat_b), bit_a, bit_b)))
+        (((double(nat_a) + double(nat_b)) + bit_a) + bit_b) + bit_c = (((double(nat_a) + bit_a) + double(nat_b)) + bit_b) + bit_c by add_right_eq(add_right_eq(add_swap(double(nat_a), double(nat_b), bit_a)))
+        (((double(nat_a) + bit_a) + double(nat_b)) + bit_b) + bit_c = ((double(nat_a) + bit_a) + (double(nat_b) + bit_b)) + bit_c by cong2 nat_add (add_assoc(double(nat_a) + bit_a, double(nat_b), bit_b)) (refl(bit_c))
+    }
+
+// column_step: column_plug followed by column_regroup.
+def column_step(nat_a: Nat, nat_b: Nat, bit_a: Nat, bit_b: Nat, bit_c: Nat, carry_o: Nat, sum_bit: Nat,
+                bit: Eq (sum_bit + double(carry_o)) (bit_a + bit_b + bit_c)):
+    Eq(double(nat_a + nat_b + carry_o) + sum_bit,
+       (double(nat_a) + bit_a) + (double(nat_b) + bit_b) + bit_c) =
+    trans(column_plug(nat_a, nat_b, bit_a, bit_b, bit_c, carry_o, sum_bit, bit), column_regroup(nat_a, nat_b, bit_a, bit_b, bit_c))
+
+// vec_step: one induction step of vec_adder_correct — combine the tail's
+// induction hypothesis ih with the one-bit identity bit for the new head.
+def vec_step(m: Nat, sum_x: Nat, carry_s: Nat, nat_a: Nat, nat_b: Nat, carry_o: Nat,
+             sum_bit: Nat, bit_a: Nat, bit_b: Nat, bit_c: Nat,
+             ih: Eq (sum_x + pow2(m) * carry_s) (nat_a + nat_b + carry_o),
+             bit: Eq (sum_bit + double(carry_o)) (bit_a + bit_b + bit_c)):
+    Eq((double(sum_x) + sum_bit) + double(pow2(m)) * carry_s,
+       (double(nat_a) + bit_a) + (double(nat_b) + bit_b) + bit_c) =
+    trans(double_step_s(m, sum_x, carry_s, nat_a + nat_b + carry_o, sum_bit, ih),
+          column_step(nat_a, nat_b, bit_a, bit_b, bit_c, carry_o, sum_bit, bit))
+
+
+def ripple_full_adder_ok(ci: Boolean, a: Boolean, b: Boolean):
+    Eq (bool_to_nat ((a ^ b) ^ ci) + double(bool_to_nat ((a && b) || (ci && (a ^ b))))) (bool_to_nat a + bool_to_nat b + bool_to_nat ci) =
+    match (ci, a, b) {
+        case (false, false, false) => rfl
+        case (false, false, true) => rfl
+        case (false, true, false) => rfl
+        case (false, true, true) => rfl
+        case (true, false, false) => rfl
+        case (true, false, true) => rfl
+        case (true, true, false) => rfl
+        case (true, true, true) => rfl
+    }
+
+def rippleGo_arith[w: Nat](ci: Boolean, a: Vec[Boolean] w, b: Vec[Boolean] w):
+    Eq (to_nat ((rippleGo[w] ci a b)._1) + pow2(w) * bool_to_nat ((rippleGo[w] ci a b)._2)) (to_nat a + to_nat b + bool_to_nat ci) =
+    match w {
+        case zero => match (a, b) {
+            case (nil, nil) => match ci {
+                case false => rfl
+                case true => rfl
+            }
+        }
+        case succ(m) => match (a, b) {
+            case (cons(abit, arest), cons(bbit, brest)) =>
+                let p = abit ^ bbit;
+                let sum_bit = p ^ ci;
+                let co = (abit && bbit) || (ci && p);
+                let nat_a = to_nat arest;
+                let nat_b = to_nat brest;
+                let sum_x = to_nat ((rippleGo[m] co arest brest)._1);
+                let carry_s = bool_to_nat ((rippleGo[m] co arest brest)._2);
+                let ih = rippleGo_arith(co, arest, brest);
+                match (ci, abit, bbit) {
+                    case (false, false, false) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat co, bool_to_nat sum_bit, bool_to_nat abit, bool_to_nat bbit, bool_to_nat ci, ih, ripple_full_adder_ok(ci, abit, bbit))
+                    case (false, false, true) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat co, bool_to_nat sum_bit, bool_to_nat abit, bool_to_nat bbit, bool_to_nat ci, ih, ripple_full_adder_ok(ci, abit, bbit))
+                    case (false, true, false) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat co, bool_to_nat sum_bit, bool_to_nat abit, bool_to_nat bbit, bool_to_nat ci, ih, ripple_full_adder_ok(ci, abit, bbit))
+                    case (false, true, true) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat co, bool_to_nat sum_bit, bool_to_nat abit, bool_to_nat bbit, bool_to_nat ci, ih, ripple_full_adder_ok(ci, abit, bbit))
+                    case (true, false, false) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat co, bool_to_nat sum_bit, bool_to_nat abit, bool_to_nat bbit, bool_to_nat ci, ih, ripple_full_adder_ok(ci, abit, bbit))
+                    case (true, false, true) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat co, bool_to_nat sum_bit, bool_to_nat abit, bool_to_nat bbit, bool_to_nat ci, ih, ripple_full_adder_ok(ci, abit, bbit))
+                    case (true, true, false) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat co, bool_to_nat sum_bit, bool_to_nat abit, bool_to_nat bbit, bool_to_nat ci, ih, ripple_full_adder_ok(ci, abit, bbit))
+                    case (true, true, true) => vec_step(m, sum_x, carry_s, nat_a, nat_b, bool_to_nat co, bool_to_nat sum_bit, bool_to_nat abit, bool_to_nat bbit, bool_to_nat ci, ih, ripple_full_adder_ok(ci, abit, bbit))
+                }
+        }
+    }
+
+println("ripple arithmetic ok")
+def to_nat_eq_bitsToNat[w: Nat](v: Vec[Boolean] w): Eq (to_nat v) (bitsToNat v) =
+    match v {
+        case nil => rfl
+        case cons(b, rest) => cong (x => double(x) + bool_to_nat(b)) (to_nat_eq_bitsToNat rest)
+    }
+
+def rippleArithNat[w: Nat](ci: Boolean, a: Vec[Boolean] w, b: Vec[Boolean] w):
+    Eq (to_nat (coreOutBits[w] (rippleCore[w] a b ci) envEmpty "sum") + pow2(w) * bool_to_nat (coreOutBool (rippleCore[w] a b ci) envEmpty "cout")) (to_nat a + to_nat b + bool_to_nat ci) =
+    trans (cong (x => to_nat x + pow2(w) * bool_to_nat (coreOutBool (rippleCore[w] a b ci) envEmpty "cout")) (rippleSum_correct[w] a b ci)) (trans (cong (y => to_nat ((rippleGo[w] ci a b)._1) + pow2(w) * bool_to_nat y) (rippleCarry_correct[w] a b ci)) (rippleGo_arith[w] ci a b))
+
+println(rippleArithNat[4] false a4 b4)
+println("ripple arith nat ok")
+def rippleArith[w: Nat](ci: Boolean, a: Vec[Boolean] w, b: Vec[Boolean] w):
+    Eq (bitsToNat (coreOutBits[w] (rippleCore[w] a b ci) envEmpty "sum") + pow2(w) * bool_to_nat (coreOutBool (rippleCore[w] a b ci) envEmpty "cout")) (bitsToNat a + bitsToNat b + bool_to_nat ci) =
+    let hSum = to_nat_eq_bitsToNat (coreOutBits[w] (rippleCore[w] a b ci) envEmpty "sum");
+    let hA = to_nat_eq_bitsToNat a;
+    let hB = to_nat_eq_bitsToNat b;
+    let e1 = cong (x => x + pow2(w) * bool_to_nat (coreOutBool (rippleCore[w] a b ci) envEmpty "cout")) (symm hSum);
+    let e2 = rippleArithNat[w] ci a b;
+    let e3 = trans (cong (x => x + to_nat b + bool_to_nat ci) hA) (cong (y => bitsToNat a + y + bool_to_nat ci) hB);
+    trans e1 (trans e2 e3)
+
+def rippleArith_noCin[w: Nat](a: Vec[Boolean] w, b: Vec[Boolean] w):
+    Eq (bitsToNat (bitsAdd a b) + pow2(w) * bool_to_nat (coreOutBool (rippleCore[w] a b false) envEmpty "cout")) (bitsToNat a + bitsToNat b) =
+    trans (cong (x => bitsToNat x + pow2(w) * bool_to_nat (coreOutBool (rippleCore[w] a b false) envEmpty "cout")) (symm (rippleSum_eq_bitsAdd[w] a b))) (rippleArith[w] false a b)
+
+println(rippleArith[4] false a4 b4)
+println(rippleArith_noCin[4] a4 b4)
+println(rippleArith_noCin[4] a15 b1)
+println("ripple arith bitsToNat ok")
+`
+          ),
+(e.file_hdl_shift_proof =
+            `
+
+// ============================================================
+// S3e: typed shift operators on raw-bit UInt / Bits (hBits).
+//
+//   a << n   a >> n     constant logical shifts (Nat amount)
+//   a |<< sh a |>> sh   variable logical shifts (UInt[s] amount)
+//
+// All four shift nodes are eShl/eShr/eShlVar/eShrVar over hBits; their
+// semantics are the structural Boolean-list functions shiftLeftBits,
+// shiftRightBits, shiftLeftBitsVar and shiftRightBitsVar (hdl-core).
+// The theorem below only rfl-reduces when lowering yields Some core whose
+// outputs are denotationally equal to those semantic functions.
+// ============================================================
+
+module shift8 {
+    input a = UInt[8]
+    input sh = UInt[3]
+    output yl = UInt[8]
+    output yr = UInt[8]
+    output vl = UInt[8]
+    output vr = UInt[8]
+    yl := a << 2
+    yr := a >> 2
+    vl := a |<< sh
+    vr := a |>> sh
+}
+
+def shift8Built: Option[CombCore] = lowerTopTree(shift8.create.tree)
+
+def builtIsSome(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+def shift8_lowers: Eq (builtIsSome shift8Built) true = rfl
+
+def coreBits8Val[w: Nat](bits: Vec[Boolean] 8): Option[HVal (hBits w)] =
+    match natDecEq w 8 {
+        case yes(h) => Some (castHVal[hBits 8, hBits w] (cong (x => hBits x) (symm h)) (vBits(8, bits)))
+        case no(_) => None
+    }
+
+def coreBits3Val[w: Nat](bits: Vec[Boolean] 3): Option[HVal (hBits w)] =
+    match natDecEq w 3 {
+        case yes(h) => Some (castHVal[hBits 3, hBits w] (cong (x => hBits x) (symm h)) (vBits(3, bits)))
+        case no(_) => None
+    }
+
+def envShift8(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => match str_eq(name, "a") {
+            case true => match coreBits8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => match str_eq(name, "sh") {
+                case true => match coreBits3Val[w] sh {
+                    case Some(v) => v
+                    case None => zeroVal (hBits w)
+                }
+                case false => zeroVal (hBits w)
+            }
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def builtOutBitsN[w: Nat](o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] w =
+    match o {
+        case Some(c) => coreOutBits[w] c env name
+        case None => zeros[w]
+    }
+
+def Shift8ShlSpec(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBitsN[8] shift8Built (envShift8 a sh) "yl") (shiftLeftBits a 2)
+
+def Shift8ShrSpec(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBitsN[8] shift8Built (envShift8 a sh) "yr") (shiftRightBits a 2)
+
+def Shift8ShlVarSpec(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBitsN[8] shift8Built (envShift8 a sh) "vl") (shiftLeftBitsVar a sh)
+
+def Shift8ShrVarSpec(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBitsN[8] shift8Built (envShift8 a sh) "vr") (shiftRightBitsVar a sh)
+
+def shift8_shl_ok(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): Shift8ShlSpec a sh = rfl
+def shift8_shr_ok(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): Shift8ShrSpec a sh = rfl
+def shift8_shlvar_ok(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): Shift8ShlVarSpec a sh = rfl
+def shift8_shrvar_ok(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): Shift8ShrVarSpec a sh = rfl
+
+// Constant shifts at or past the width zero-fill every bit (both directions).
+module shiftEdge8 {
+    input a = UInt[8]
+    output zl = UInt[8]
+    output zr = UInt[8]
+    output ol = UInt[8]
+    output orr = UInt[8]
+    zl := a << 8
+    zr := a >> 8
+    ol := a << 12
+    orr := a >> 12
+}
+
+def shiftEdge8Built: Option[CombCore] = lowerTopTree(shiftEdge8.create.tree)
+def shiftEdge8_lowers: Eq (builtIsSome shiftEdge8Built) true = rfl
+
+def envShiftEdge8(a: Vec[Boolean] 8): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => match str_eq(name, "a") {
+            case true => match coreBits8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => zeroVal (hBits w)
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def ShiftEdgeZlSpec(a: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutBitsN[8] shiftEdge8Built (envShiftEdge8 a) "zl") (shiftLeftBits a 8)
+
+def ShiftEdgeZrSpec(a: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutBitsN[8] shiftEdge8Built (envShiftEdge8 a) "zr") (shiftRightBits a 8)
+
+def ShiftEdgeOlSpec(a: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutBitsN[8] shiftEdge8Built (envShiftEdge8 a) "ol") (shiftLeftBits a 12)
+
+def ShiftEdgeOrrSpec(a: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutBitsN[8] shiftEdge8Built (envShiftEdge8 a) "orr") (shiftRightBits a 12)
+
+def shiftEdge8_zl_ok(a: Vec[Boolean] 8): ShiftEdgeZlSpec a = rfl
+def shiftEdge8_zr_ok(a: Vec[Boolean] 8): ShiftEdgeZrSpec a = rfl
+def shiftEdge8_ol_ok(a: Vec[Boolean] 8): ShiftEdgeOlSpec a = rfl
+def shiftEdge8_orr_ok(a: Vec[Boolean] 8): ShiftEdgeOrrSpec a = rfl
+
+// The same raw-hBits shift nodes serve Bits (logical shift is kind-transparent).
+module bitsShift8 {
+    input b = Bits[8]
+    input sh = UInt[3]
+    output yl = Bits[8]
+    output yr = Bits[8]
+    output vl = Bits[8]
+    output vr = Bits[8]
+    yl := b << 1
+    yr := b >> 3
+    vl := b |<< sh
+    vr := b |>> sh
+}
+
+def bitsShift8Built: Option[CombCore] = lowerTopTree(bitsShift8.create.tree)
+def bitsShift8_lowers: Eq (builtIsSome bitsShift8Built) true = rfl
+
+def envBitsShift8(b: Vec[Boolean] 8, sh: Vec[Boolean] 3): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => match str_eq(name, "b") {
+            case true => match coreBits8Val[w] b {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => match str_eq(name, "sh") {
+                case true => match coreBits3Val[w] sh {
+                    case Some(v) => v
+                    case None => zeroVal (hBits w)
+                }
+                case false => zeroVal (hBits w)
+            }
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def BitsShift8ShlSpec(b: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBitsN[8] bitsShift8Built (envBitsShift8 b sh) "yl") (shiftLeftBits b 1)
+
+def BitsShift8ShrSpec(b: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBitsN[8] bitsShift8Built (envBitsShift8 b sh) "yr") (shiftRightBits b 3)
+
+def BitsShift8ShlVarSpec(b: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBitsN[8] bitsShift8Built (envBitsShift8 b sh) "vl") (shiftLeftBitsVar b sh)
+
+def BitsShift8ShrVarSpec(b: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutBitsN[8] bitsShift8Built (envBitsShift8 b sh) "vr") (shiftRightBitsVar b sh)
+
+def bitsShift8_shl_ok(b: Vec[Boolean] 8, sh: Vec[Boolean] 3): BitsShift8ShlSpec b sh = rfl
+def bitsShift8_shr_ok(b: Vec[Boolean] 8, sh: Vec[Boolean] 3): BitsShift8ShrSpec b sh = rfl
+def bitsShift8_shlvar_ok(b: Vec[Boolean] 8, sh: Vec[Boolean] 3): BitsShift8ShlVarSpec b sh = rfl
+def bitsShift8_shrvar_ok(b: Vec[Boolean] 8, sh: Vec[Boolean] 3): BitsShift8ShrVarSpec b sh = rfl
+
+// SInt shifts: left is plain bit movement, right is arithmetic (sign extension,
+// printed as $signed(...) >>> ... exactly like the legacy emitter).
+module sintShift8 {
+    input sa = SInt[8]
+    input sh = UInt[3]
+    output yl = SInt[8]
+    output yr = SInt[8]
+    output vl = SInt[8]
+    output vr = SInt[8]
+    output yz = SInt[8]
+    output zo = SInt[8]
+    yl := sa << 2
+    yr := sa >> 2
+    vl := sa |<< sh
+    vr := sa |>> sh
+    yz := sa >> 8
+    zo := sa >> 12
+}
+
+def sintShift8Built: Option[CombCore] = lowerTopTree(sintShift8.create.tree)
+def sintShift8_lowers: Eq (builtIsSome sintShift8Built) true = rfl
+
+def coreSInt8Val[w: Nat](bits: Vec[Boolean] 8): Option[HVal (hSInt w)] =
+    match natDecEq w 8 {
+        case yes(h) => Some (castHVal[hSInt 8, hSInt w] (cong (x => hSInt x) (symm h)) (vSInt(8, bits)))
+        case no(_) => None
+    }
+
+def coreOutSIntBits8(core: CombCore, env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] 8 =
+    match coreOut[hSInt 8] core env name {
+        case None => zeros[8]
+        case Some(v) => match v {
+            case vSInt(_, bits) => bits
+        }
+    }
+
+def builtOutSIntBits8(o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] 8 =
+    match o {
+        case Some(c) => coreOutSIntBits8 c env name
+        case None => zeros[8]
+    }
+
+def envSIntShift8(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => match str_eq(name, "sh") {
+            case true => match coreBits3Val[w] sh {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => zeroVal (hBits w)
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "sa") {
+            case true => match coreSInt8Val[w] sa {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => zeroVal (hSInt w)
+        }
+    }
+
+def SIntShift8ShlSpec(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutSIntBits8 sintShift8Built (envSIntShift8 sa sh) "yl") (shiftLeftBits sa 2)
+
+def SIntShift8ShrSpec(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutSIntBits8 sintShift8Built (envSIntShift8 sa sh) "yr") (shiftRightArithBits sa 2)
+
+def SIntShift8ShlVarSpec(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutSIntBits8 sintShift8Built (envSIntShift8 sa sh) "vl") (shiftLeftBitsVar sa sh)
+
+def SIntShift8ShrVarSpec(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutSIntBits8 sintShift8Built (envSIntShift8 sa sh) "vr") (shiftRightArithBitsVar sa sh)
+
+def SIntShift8Shr8Spec(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutSIntBits8 sintShift8Built (envSIntShift8 sa sh) "yz") (shiftRightArithBits sa 8)
+
+def SIntShift8Shr12Spec(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): Type 0 =
+    Eq (builtOutSIntBits8 sintShift8Built (envSIntShift8 sa sh) "zo") (shiftRightArithBits sa 12)
+
+def sintShift8_shl_ok(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): SIntShift8ShlSpec sa sh = rfl
+def sintShift8_shr_ok(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): SIntShift8ShrSpec sa sh = rfl
+def sintShift8_shlvar_ok(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): SIntShift8ShlVarSpec sa sh = rfl
+def sintShift8_shrvar_ok(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): SIntShift8ShrVarSpec sa sh = rfl
+def sintShift8_shr8_ok(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): SIntShift8Shr8Spec sa sh = rfl
+def sintShift8_shr12_ok(sa: Vec[Boolean] 8, sh: Vec[Boolean] 3): SIntShift8Shr12Spec sa sh = rfl
+
+println("shift8_lowers")
+println(shift8_lowers)
+println(shift8_shl_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(shift8_shr_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(shift8_shlvar_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(shift8_shrvar_ok (vec_replicate 8 true) (natToBits[3] 2))
+println("shiftEdge8_lowers")
+println(shiftEdge8_lowers)
+println(shiftEdge8_zl_ok (vec_replicate 8 true))
+println(shiftEdge8_zr_ok (vec_replicate 8 true))
+println(shiftEdge8_ol_ok (vec_replicate 8 true))
+println(shiftEdge8_orr_ok (vec_replicate 8 true))
+println("bitsShift8_lowers")
+println(bitsShift8_lowers)
+println(bitsShift8_shl_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(bitsShift8_shr_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(bitsShift8_shlvar_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(bitsShift8_shrvar_ok (vec_replicate 8 true) (natToBits[3] 2))
+println("sintShift8_lowers")
+println(sintShift8_lowers)
+println(sintShift8_shl_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(sintShift8_shr_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(sintShift8_shlvar_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(sintShift8_shrvar_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(sintShift8_shr8_ok (vec_replicate 8 true) (natToBits[3] 2))
+println(sintShift8_shr12_ok (vec_replicate 8 true) (natToBits[3] 2))
+// Legacy fallback: an operand that toCoreBitsOp cannot convert (a legacy
+// mux Expr node has no typed-core node) must keep the old binary shape
+// \`((sel ? a : b) << 1)\` and the module simply stays outside the typed subset.
+// (SInt.asUInt is now an explicit typed kind cast, so it no longer serves as
+// the legacy operand: \`sa.asUInt << 1\` is a typed shift after S4 casts.)
+def legacyMuxUInt[width: Nat](sel: Bool, a: UInt[width], b: UInt[width]): UInt[width] =
+    UInt.mk(None, Expr.mux(sel.expr, a.expr, b.expr))
+
+module shiftLegacy8 {
+    input sel = Bool
+    input a = UInt[8]
+    input b = UInt[8]
+    output y = UInt[8]
+    y := legacyMuxUInt sel a b << 1
+}
+
+def shiftLegacy8Built: Option[CombCore] = lowerTopTree(shiftLegacy8.create.tree)
+def shiftLegacy8_not_lowered: Eq (builtIsSome shiftLegacy8Built) false = rfl
+
+println("shiftLegacy8_not_lowered")
+println(shiftLegacy8_not_lowered)
+println("=== shift8 Verilog ===")
+println(moduleTreeVL(shift8.create.tree))
+println("=== bitsShift8 Verilog ===")
+println(moduleTreeVL(bitsShift8.create.tree))
+println("=== sintShift8 Verilog ===")
+println(moduleTreeVL(sintShift8.create.tree))
+println("=== shiftLegacy8 Verilog ===")
+println(moduleTreeVL(shiftLegacy8.create.tree))
+
+`
+          ),
+(e.file_hdl_sint_extras =
+            `
+
+// ============================================================
+// S4 explicit kind casts + SInt extras:
+//   asSInt/asBits/asUInt (incl. Bool), SInt msb/lsb/apply/slice,
+//   SInt Cat, SInt.abs, Bits rotateLeft/rotateRight.
+// Behavior-level rfl contracts over builder-lowered modules (L13a).
+// ============================================================
+
+def isSomeCoreX(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+// ---- kind casts ----
+module sintCast8 {
+    input u = UInt[8]
+    input b = Bits[8]
+    input s = SInt[8]
+    input bit = Bool
+    output su = SInt[8]
+    output sb = SInt[8]
+    output bs = Bits[8]
+    output us = UInt[8]
+    output bb = Bits[1]
+    output bu = UInt[1]
+    output bsi = SInt[1]
+    su := u.asSInt
+    sb := b.asSInt
+    bs := s.asBits
+    us := s.asUInt
+    bb := bit.asBits
+    bu := bit.asUInt
+    bsi := bit.asSInt
+}
+
+// ---- SInt bit views / slice ----
+module sintView8 {
+    input a = SInt[8]
+    output m = Bool
+    output l = Bool
+    output b0 = Bool
+    output b5 = Bool
+    output lo = SInt[4]
+    output hi = SInt[4]
+    m := a.msb
+    l := a.lsb
+    b0 := a.apply[0]
+    b5 := a.apply[5]
+    lo := a.slice[3, 0]
+    hi := a.slice[7, 4]
+}
+
+// ---- SInt concatenation (all four Cat cases) ----
+module sintCat8 {
+    input a = SInt[8]
+    input c = Bits[4]
+    input s = Bool
+    output ss = SInt[16]
+    output sb = SInt[12]
+    output sbool = SInt[9]
+    output bools = SInt[9]
+    ss := a ## a
+    sb := a ## c
+    sbool := a ## s
+    bools := s ## a
+}
+
+// ---- SInt.abs -> UInt ----
+module sintAbs8 {
+    input a = SInt[8]
+    output y = UInt[8]
+    y := a.abs
+}
+
+// ---- Bits rotate ----
+module rotate8 {
+    input a = Bits[8]
+    input sh = UInt[3]
+    output rl = Bits[8]
+    output rr = Bits[8]
+    rl := a.rotateLeft(sh)
+    rr := a.rotateRight(sh)
+}
+
+def sintCast8Built: Option[CombCore] = lowerTopTree(sintCast8.create.tree)
+def sintView8Built: Option[CombCore] = lowerTopTree(sintView8.create.tree)
+def sintCat8Built: Option[CombCore] = lowerTopTree(sintCat8.create.tree)
+def sintAbs8Built: Option[CombCore] = lowerTopTree(sintAbs8.create.tree)
+def rotate8Built: Option[CombCore] = lowerTopTree(rotate8.create.tree)
+def sintCast8_lowers: Eq (isSomeCoreX sintCast8Built) true = rfl
+def sintView8_lowers: Eq (isSomeCoreX sintView8Built) true = rfl
+def sintCat8_lowers: Eq (isSomeCoreX sintCat8Built) true = rfl
+def sintAbs8_lowers: Eq (isSomeCoreX sintAbs8Built) true = rfl
+def rotate8_lowers: Eq (isSomeCoreX rotate8Built) true = rfl
+
+// ---- value injection helpers ----
+def coreBits8ValX[w: Nat](bits: Vec[Boolean] 8): Option[HVal (hBits w)] =
+    match natDecEq w 8 {
+        case yes(h) => Some (castHVal[hBits 8, hBits w] (cong (x => hBits x) (symm h)) (vBits(8, bits)))
+        case no(_) => None
+    }
+
+def coreBits4ValX[w: Nat](bits: Vec[Boolean] 4): Option[HVal (hBits w)] =
+    match natDecEq w 4 {
+        case yes(h) => Some (castHVal[hBits 4, hBits w] (cong (x => hBits x) (symm h)) (vBits(4, bits)))
+        case no(_) => None
+    }
+
+def coreBits3ValX[w: Nat](bits: Vec[Boolean] 3): Option[HVal (hBits w)] =
+    match natDecEq w 3 {
+        case yes(h) => Some (castHVal[hBits 3, hBits w] (cong (x => hBits x) (symm h)) (vBits(3, bits)))
+        case no(_) => None
+    }
+
+def coreSInt8ValX[w: Nat](bits: Vec[Boolean] 8): Option[HVal (hSInt w)] =
+    match natDecEq w 8 {
+        case yes(h) => Some (castHVal[hSInt 8, hSInt w] (cong (x => hSInt x) (symm h)) (vSInt(8, bits)))
+        case no(_) => None
+    }
+
+// ---- output projection helpers ----
+def coreOutSIntN[w: Nat](core: CombCore, env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] w =
+    match coreOut[hSInt w] core env name {
+        case None => zeros[w]
+        case Some(v) => match v {
+            case vSInt(_, bits) => bits
+        }
+    }
+def builtOutBitsX[w: Nat](o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] w =
+    match o {
+        case Some(c) => coreOutBits[w] c env name
+        case None => zeros[w]
+    }
+
+def builtOutSIntX[w: Nat](o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] w =
+    match o {
+        case Some(c) => coreOutSIntN[w] c env name
+        case None => zeros[w]
+    }
+
+def builtOutBoolX(o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Boolean =
+    match o {
+        case Some(c) => coreOutBool c env name
+        case None => false
+    }
+
+
+def envCast8(u: Vec[Boolean] 8, b: Vec[Boolean] 8, s: Vec[Boolean] 8, bit: Boolean): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => match str_eq(name, "bit") {
+            case true => vBool bit
+            case false => zeroVal hBool
+        }
+        case hBits(w) => match str_eq(name, "u") {
+            case true => match coreBits8ValX[w] u {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => match str_eq(name, "b") {
+                case true => match coreBits8ValX[w] b {
+                    case Some(v) => v
+                    case None => zeroVal (hBits w)
+                }
+                case false => zeroVal (hBits w)
+            }
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "s") {
+            case true => match coreSInt8ValX[w] s {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => zeroVal (hSInt w)
+        }
+    }
+
+def envView8(a: Vec[Boolean] 8): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "a") {
+            case true => match coreSInt8ValX[w] a {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => zeroVal (hSInt w)
+        }
+    }
+
+def envCat8(a: Vec[Boolean] 8, c: Vec[Boolean] 4, s: Boolean): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => match str_eq(name, "s") {
+            case true => vBool s
+            case false => zeroVal hBool
+        }
+        case hBits(w) => match str_eq(name, "c") {
+            case true => match coreBits4ValX[w] c {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => zeroVal (hBits w)
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "a") {
+            case true => match coreSInt8ValX[w] a {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => zeroVal (hSInt w)
+        }
+    }
+
+def envAbs8(a: Vec[Boolean] 8): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "a") {
+            case true => match coreSInt8ValX[w] a {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => zeroVal (hSInt w)
+        }
+    }
+
+def envRotate8(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => match str_eq(name, "a") {
+            case true => match coreBits8ValX[w] a {
+                case Some(v) => v
+                case None => zeroVal (hBits w)
+            }
+            case false => match str_eq(name, "sh") {
+                case true => match coreBits3ValX[w] sh {
+                    case Some(v) => v
+                    case None => zeroVal (hBits w)
+                }
+                case false => zeroVal (hBits w)
+            }
+        }
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+// ---- kind cast contracts (bit-identical) ----
+def sintCast8_su_ok(u: Vec[Boolean] 8, b: Vec[Boolean] 8, s: Vec[Boolean] 8, bit: Boolean): Eq (builtOutSIntX[8] sintCast8Built (envCast8 u b s bit) "su") u = rfl
+def sintCast8_sb_ok(u: Vec[Boolean] 8, b: Vec[Boolean] 8, s: Vec[Boolean] 8, bit: Boolean): Eq (builtOutSIntX[8] sintCast8Built (envCast8 u b s bit) "sb") b = rfl
+def sintCast8_bs_ok(u: Vec[Boolean] 8, b: Vec[Boolean] 8, s: Vec[Boolean] 8, bit: Boolean): Eq (builtOutBitsX[8] sintCast8Built (envCast8 u b s bit) "bs") s = rfl
+def sintCast8_us_ok(u: Vec[Boolean] 8, b: Vec[Boolean] 8, s: Vec[Boolean] 8, bit: Boolean): Eq (builtOutBitsX[8] sintCast8Built (envCast8 u b s bit) "us") s = rfl
+def sintCast8_bb_ok(u: Vec[Boolean] 8, b: Vec[Boolean] 8, s: Vec[Boolean] 8, bit: Boolean): Eq (builtOutBitsX[1] sintCast8Built (envCast8 u b s bit) "bb") (word1Bits bit) = rfl
+def sintCast8_bu_ok(u: Vec[Boolean] 8, b: Vec[Boolean] 8, s: Vec[Boolean] 8, bit: Boolean): Eq (builtOutBitsX[1] sintCast8Built (envCast8 u b s bit) "bu") (word1Bits bit) = rfl
+def sintCast8_bsi_ok(u: Vec[Boolean] 8, b: Vec[Boolean] 8, s: Vec[Boolean] 8, bit: Boolean): Eq (builtOutSIntX[1] sintCast8Built (envCast8 u b s bit) "bsi") (word1Bits bit) = rfl
+
+// ---- SInt views ----
+def sintView8_m_ok(a: Vec[Boolean] 8): Eq (builtOutBoolX sintView8Built (envView8 a) "m") (bitsBitAt a 7) = rfl
+def sintView8_l_ok(a: Vec[Boolean] 8): Eq (builtOutBoolX sintView8Built (envView8 a) "l") (bitsBitAt a 0) = rfl
+def sintView8_b0_ok(a: Vec[Boolean] 8): Eq (builtOutBoolX sintView8Built (envView8 a) "b0") (bitsBitAt a 0) = rfl
+def sintView8_b5_ok(a: Vec[Boolean] 8): Eq (builtOutBoolX sintView8Built (envView8 a) "b5") (bitsBitAt a 5) = rfl
+def sintView8_lo_ok(a: Vec[Boolean] 8): Eq (builtOutSIntX[4] sintView8Built (envView8 a) "lo") (bitsSlice a 3 0) = rfl
+def sintView8_hi_ok(a: Vec[Boolean] 8): Eq (builtOutSIntX[4] sintView8Built (envView8 a) "hi") (bitsSlice a 7 4) = rfl
+
+// ---- SInt Cat ----
+def sintCat8_ss_ok(a: Vec[Boolean] 8, c: Vec[Boolean] 4, s: Boolean): Eq (builtOutSIntX[16] sintCat8Built (envCat8 a c s) "ss") (concatBits a a) = rfl
+def sintCat8_sb_ok(a: Vec[Boolean] 8, c: Vec[Boolean] 4, s: Boolean): Eq (builtOutSIntX[12] sintCat8Built (envCat8 a c s) "sb") (concatBits a c) = rfl
+def sintCat8_sbool_ok(a: Vec[Boolean] 8, c: Vec[Boolean] 4, s: Boolean): Eq (builtOutSIntX[9] sintCat8Built (envCat8 a c s) "sbool") (concatBits a (word1Bits s)) = rfl
+def sintCat8_bools_ok(a: Vec[Boolean] 8, c: Vec[Boolean] 4, s: Boolean): Eq (builtOutSIntX[9] sintCat8Built (envCat8 a c s) "bools") (resizeSBits (concatBits (word1Bits s) a) 9) = rfl
+
+// ---- SInt.abs (concrete truth-table checks; the neutral-msb form is a
+//      stuck match on HVal, not definitionally the plain Boolean match) ----
+def sintAbs8_pos_ok: Eq (builtOutBitsX[8] sintAbs8Built (envAbs8 (natToBits[8] 5)) "y") (natToBits[8] 5) = rfl
+def sintAbs8_neg_ok: Eq (builtOutBitsX[8] sintAbs8Built (envAbs8 (bitsNot (natToBits[8] 5))) "y") (snegBits (bitsNot (natToBits[8] 5))) = rfl
+def sintAbs8_minus1_ok: Eq (builtOutBitsX[8] sintAbs8Built (envAbs8 (bitsNot (natToBits[8] 0))) "y") (snegBits (bitsNot (natToBits[8] 0))) = rfl
+def sintAbs8_zero_ok: Eq (builtOutBitsX[8] sintAbs8Built (envAbs8 (natToBits[8] 0)) "y") (natToBits[8] 0) = rfl
+
+// ---- rotate ----
+def rotate8_rl_ok(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): Eq (builtOutBitsX[8] rotate8Built (envRotate8 a sh) "rl") (bitsOr (shiftLeftBitsVar a sh) (shiftRightBits a 5)) = rfl
+def rotate8_rr_ok(a: Vec[Boolean] 8, sh: Vec[Boolean] 3): Eq (builtOutBitsX[8] rotate8Built (envRotate8 a sh) "rr") (bitsOr (shiftRightBitsVar a sh) (shiftLeftBits a 5)) = rfl
+
+println(sintCast8_lowers)
+println(sintView8_lowers)
+println(sintCat8_lowers)
+println(sintAbs8_lowers)
+println(rotate8_lowers)
+println(sintCast8_su_ok (natToBits[8] 3) (natToBits[8] 5) (natToBits[8] 7) true)
+println(sintCast8_sb_ok (natToBits[8] 3) (natToBits[8] 5) (natToBits[8] 7) true)
+println(sintCast8_bs_ok (natToBits[8] 3) (natToBits[8] 5) (natToBits[8] 7) true)
+println(sintCast8_us_ok (natToBits[8] 3) (natToBits[8] 5) (natToBits[8] 7) true)
+println(sintCast8_bb_ok (natToBits[8] 3) (natToBits[8] 5) (natToBits[8] 7) true)
+println(sintCast8_bu_ok (natToBits[8] 3) (natToBits[8] 5) (natToBits[8] 7) true)
+println(sintCast8_bsi_ok (natToBits[8] 3) (natToBits[8] 5) (natToBits[8] 7) true)
+println(sintView8_m_ok (natToBits[8] 3))
+println(sintView8_l_ok (natToBits[8] 3))
+println(sintView8_b0_ok (natToBits[8] 3))
+println(sintView8_b5_ok (natToBits[8] 3))
+println(sintView8_lo_ok (natToBits[8] 3))
+println(sintView8_hi_ok (natToBits[8] 3))
+println(sintCat8_ss_ok (natToBits[8] 3) (natToBits[4] 2) true)
+println(sintCat8_sb_ok (natToBits[8] 3) (natToBits[4] 2) true)
+println(sintCat8_sbool_ok (natToBits[8] 3) (natToBits[4] 2) true)
+println(sintCat8_bools_ok (natToBits[8] 3) (natToBits[4] 2) true)
+println(sintAbs8_pos_ok)
+println(sintAbs8_neg_ok)
+println(sintAbs8_minus1_ok)
+println(sintAbs8_zero_ok)
+println(rotate8_rl_ok (natToBits[8] 3) (natToBits[3] 2))
+println(rotate8_rr_ok (natToBits[8] 3) (natToBits[3] 2))
+println("sint extras ok")
+
+`
+          ),
+(e.file_hdl_sint_ops =
+            `
+
+// SInt P0 typed-core slice: signed arithmetic/bitwise/compare/resize.
+module sintOps8 {
+    input a = SInt[8]
+    input b = SInt[8]
+    output sum = SInt[8]
+    output diff = SInt[8]
+    output band = SInt[8]
+    output bor = SInt[8]
+    output bxor = SInt[8]
+    output bnot = SInt[8]
+    output neg = SInt[8]
+    output lt = Bool
+    output le = Bool
+    output gt = Bool
+    output ge = Bool
+    output ltNat = Bool
+    output widen = SInt[16]
+    output plusNat = SInt[8]
+    output mulNat = SInt[8]
+    output prod = SInt[16]
+    output cadd = SInt[9]
+    output csub = SInt[9]
+    output ext = SInt[9]
+    sum := a + b
+    diff := a - b
+    band := a & b
+    bor := a | b
+    bxor := a ^ b
+    bnot := ~a
+    neg := a.neg
+    lt := a < b
+    le := a <= b
+    gt := a > b
+    ge := a >= b
+    ltNat := a < 1
+    widen := a.resize[16]
+    plusNat := a + 1
+    mulNat := a * 2
+    prod := a * b
+    cadd := a +^ b
+    csub := a -^ b
+    ext := a.expand
+}
+
+def isSomeCoreS(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+def sintOpsBuilt: Option[CombCore] = lowerTopTree(sintOps8.create.tree)
+def sintOps_lowers: Eq (isSomeCoreS sintOpsBuilt) true = rfl
+println(sintOps_lowers)
+println("sint ops ok")
+
+`
+          ),
+(e.file_hdl_sint_proof =
+            `
+
+// ============================================================
+// SInt P0 behavior-level contracts: rfl proofs that typed core
+// denotation matches structural signed semantics on actual
+// builder-lowered modules (L13a full prelude).
+// ============================================================
+
+def isSomeCoreP(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+
+module sintArith8 {
+    input a = SInt[8]
+    input b = SInt[8]
+    output sum = SInt[8]
+    output diff = SInt[8]
+    output band = SInt[8]
+    output bor = SInt[8]
+    output bxor = SInt[8]
+    output bnot = SInt[8]
+    output yneg = SInt[8]
+    sum := a + b
+    diff := a - b
+    band := a & b
+    bor := a | b
+    bxor := a ^ b
+    bnot := ~a
+    yneg := a.neg
+}
+
+def sintArith8Built: Option[CombCore] = lowerTopTree(sintArith8.create.tree)
+def sintArith8_lowers: Eq (isSomeCoreP sintArith8Built) true = rfl
+
+def coreSInt8Val[w: Nat](bits: Vec[Boolean] 8): Option[HVal (hSInt w)] =
+    match natDecEq w 8 {
+        case yes(h) => Some (castHVal[hSInt 8, hSInt w] (cong (x => hSInt x) (symm h)) (vSInt(8, bits)))
+        case no(_) => None
+    }
+
+def envSIntArith8(a: Vec[Boolean] 8, b: Vec[Boolean] 8): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "a") {
+            case true => match coreSInt8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => match str_eq(name, "b") {
+                case true => match coreSInt8Val[w] b {
+                    case Some(v) => v
+                    case None => zeroVal (hSInt w)
+                }
+                case false => zeroVal (hSInt w)
+            }
+        }
+    }
+
+def coreOutSIntN[w: Nat](core: CombCore, env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] w =
+    match coreOut[hSInt w] core env name {
+        case None => zeros[w]
+        case Some(v) => match v {
+            case vSInt(_, bits) => bits
+        }
+    }
+
+def builtOutSIntN[w: Nat](o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Vec[Boolean] w =
+    match o {
+        case Some(c) => coreOutSIntN[w] c env name
+        case None => zeros[w]
+    }
+
+def builtOutBoolP(o: Option[CombCore], env: (t: HType) -> String -> HVal t, name: String): Boolean =
+    match o {
+        case Some(c) => coreOutBool c env name
+        case None => false
+    }
+
+def SIntArith8SumSpec(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutSIntN[8] sintArith8Built (envSIntArith8 a b) "sum") (sbinBits sbAdd a b)
+def SIntArith8DiffSpec(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutSIntN[8] sintArith8Built (envSIntArith8 a b) "diff") (sbinBits sbSub a b)
+def SIntArith8BandSpec(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutSIntN[8] sintArith8Built (envSIntArith8 a b) "band") (sbinBits sbAnd a b)
+def SIntArith8BorSpec(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutSIntN[8] sintArith8Built (envSIntArith8 a b) "bor") (sbinBits sbOr a b)
+def SIntArith8BxorSpec(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutSIntN[8] sintArith8Built (envSIntArith8 a b) "bxor") (sbinBits sbXor a b)
+def SIntArith8BnotSpec(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutSIntN[8] sintArith8Built (envSIntArith8 a b) "bnot") (bitsNot a)
+def SIntArith8NegSpec(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Type 0 =
+    Eq (builtOutSIntN[8] sintArith8Built (envSIntArith8 a b) "yneg") (snegBits a)
+
+def sintArith8_sum_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): SIntArith8SumSpec a b = rfl
+def sintArith8_diff_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): SIntArith8DiffSpec a b = rfl
+def sintArith8_band_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): SIntArith8BandSpec a b = rfl
+def sintArith8_bor_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): SIntArith8BorSpec a b = rfl
+def sintArith8_bxor_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): SIntArith8BxorSpec a b = rfl
+def sintArith8_bnot_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): SIntArith8BnotSpec a b = rfl
+def sintArith8_neg_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): SIntArith8NegSpec a b = rfl
+
+module sintCmp4 {
+    input a = SInt[4]
+    input b = SInt[4]
+    output lt = Bool
+    output le = Bool
+    output gt = Bool
+    output ge = Bool
+    lt := a < b
+    le := a <= b
+    gt := a > b
+    ge := a >= b
+}
+
+def sintCmp4Built: Option[CombCore] = lowerTopTree(sintCmp4.create.tree)
+def sintCmp4_lowers: Eq (isSomeCoreP sintCmp4Built) true = rfl
+
+def coreSInt4Val[w: Nat](bits: Vec[Boolean] 4): Option[HVal (hSInt w)] =
+    match natDecEq w 4 {
+        case yes(h) => Some (castHVal[hSInt 4, hSInt w] (cong (x => hSInt x) (symm h)) (vSInt(4, bits)))
+        case no(_) => None
+    }
+
+def envSIntCmp4(a: Vec[Boolean] 4, b: Vec[Boolean] 4): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "a") {
+            case true => match coreSInt4Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => match str_eq(name, "b") {
+                case true => match coreSInt4Val[w] b {
+                    case Some(v) => v
+                    case None => zeroVal (hSInt w)
+                }
+                case false => zeroVal (hSInt w)
+            }
+        }
+    }
+
+def SIntCmp4LtSpec(a: Vec[Boolean] 4, b: Vec[Boolean] 4): Type 0 =
+    Eq (builtOutBoolP sintCmp4Built (envSIntCmp4 a b) "lt") (scmpBool[4] scLt a b)
+def SIntCmp4LeSpec(a: Vec[Boolean] 4, b: Vec[Boolean] 4): Type 0 =
+    Eq (builtOutBoolP sintCmp4Built (envSIntCmp4 a b) "le") (scmpBool[4] scLe a b)
+def SIntCmp4GtSpec(a: Vec[Boolean] 4, b: Vec[Boolean] 4): Type 0 =
+    Eq (builtOutBoolP sintCmp4Built (envSIntCmp4 a b) "gt") (scmpBool[4] scGt a b)
+def SIntCmp4GeSpec(a: Vec[Boolean] 4, b: Vec[Boolean] 4): Type 0 =
+    Eq (builtOutBoolP sintCmp4Built (envSIntCmp4 a b) "ge") (scmpBool[4] scGe a b)
+
+def sintCmp4_lt_ok(a: Vec[Boolean] 4, b: Vec[Boolean] 4): SIntCmp4LtSpec a b = rfl
+def sintCmp4_le_ok(a: Vec[Boolean] 4, b: Vec[Boolean] 4): SIntCmp4LeSpec a b = rfl
+def sintCmp4_gt_ok(a: Vec[Boolean] 4, b: Vec[Boolean] 4): SIntCmp4GtSpec a b = rfl
+def sintCmp4_ge_ok(a: Vec[Boolean] 4, b: Vec[Boolean] 4): SIntCmp4GeSpec a b = rfl
+
+module sintResize4to8 {
+    input a = SInt[4]
+    output z = SInt[8]
+    output t = SInt[3]
+    z := a.resize[8]
+    t := a.resize[3]
+}
+
+def sintResize4to8Built: Option[CombCore] = lowerTopTree(sintResize4to8.create.tree)
+def sintResize4to8_lowers: Eq (isSomeCoreP sintResize4to8Built) true = rfl
+
+def envSIntResize4(a: Vec[Boolean] 4): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "a") {
+            case true => match coreSInt4Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => zeroVal (hSInt w)
+        }
+    }
+
+def SIntResize4to8ZSpec(a: Vec[Boolean] 4): Type 0 =
+    Eq (builtOutSIntN[8] sintResize4to8Built (envSIntResize4 a) "z") (resizeSBits a 8)
+def SIntResize4to8TSpec(a: Vec[Boolean] 4): Type 0 =
+    Eq (builtOutSIntN[3] sintResize4to8Built (envSIntResize4 a) "t") (resizeSBits a 3)
+
+def sintResize4to8_z_ok(a: Vec[Boolean] 4): SIntResize4to8ZSpec a = rfl
+def sintResize4to8_t_ok(a: Vec[Boolean] 4): SIntResize4to8TSpec a = rfl
+
+// ------------------------------------------------------------
+// Multiplication. Two width rules, both lowered to sbMul:
+//   SInt[w] * Nat          -> width w     (literal promoted to w bits)
+//   SInt[w1] * SInt[w2]    -> width w1+w2 (both operands sign-extended)
+// ------------------------------------------------------------
+
+module sintMulNat8 {
+    input a = SInt[8]
+    output m = SInt[8]
+    m := a * 2
+}
+
+def sintMulNat8Built: Option[CombCore] = lowerTopTree(sintMulNat8.create.tree)
+def sintMulNat8_lowers: Eq (isSomeCoreP sintMulNat8Built) true = rfl
+
+def envSIntMulNat8(a: Vec[Boolean] 8): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "a") {
+            case true => match coreSInt8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => zeroVal (hSInt w)
+        }
+    }
+
+def SIntMulNat8Spec(a: Vec[Boolean] 8): Type 0 = Eq (builtOutSIntN[8] sintMulNat8Built (envSIntMulNat8 a) "m") (sbinBits sbMul a (natToBits[8] 2))
+def sintMulNat8_mul_ok(a: Vec[Boolean] 8): SIntMulNat8Spec a = rfl
+
+module sintMul8x8 {
+    input a = SInt[8]
+    input b = SInt[8]
+    output prod = SInt[16]
+    prod := a * b
+}
+
+def sintMul8x8Built: Option[CombCore] = lowerTopTree(sintMul8x8.create.tree)
+def sintMul8x8_lowers: Eq (isSomeCoreP sintMul8x8Built) true = rfl
+
+def envSIntMul8x8(a: Vec[Boolean] 8, b: Vec[Boolean] 8): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => zeroVal hBool
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => match str_eq(name, "a") {
+            case true => match coreSInt8Val[w] a {
+                case Some(v) => v
+                case None => zeroVal (hSInt w)
+            }
+            case false => match str_eq(name, "b") {
+                case true => match coreSInt8Val[w] b {
+                    case Some(v) => v
+                    case None => zeroVal (hSInt w)
+                }
+                case false => zeroVal (hSInt w)
+            }
+        }
+    }
+
+def SIntMul8x8Spec(a: Vec[Boolean] 8, b: Vec[Boolean] 8): Type 0 = Eq (builtOutSIntN[16] sintMul8x8Built (envSIntMul8x8 a b) "prod") (sbinBits sbMul (resizeSBits a 16) (resizeSBits b 16))
+def sintMul8x8_mul_ok(a: Vec[Boolean] 8, b: Vec[Boolean] 8): SIntMul8x8Spec a b = rfl
+
+println(sintArith8_lowers)
+println(sintCmp4_lowers)
+println(sintResize4to8_lowers)
+println(sintArith8_sum_ok (natToBits[8] 3) (natToBits[8] 5))
+println(sintArith8_diff_ok (natToBits[8] 3) (natToBits[8] 5))
+println(sintArith8_band_ok (natToBits[8] 3) (natToBits[8] 5))
+println(sintArith8_bor_ok (natToBits[8] 3) (natToBits[8] 5))
+println(sintArith8_bxor_ok (natToBits[8] 3) (natToBits[8] 5))
+println(sintArith8_bnot_ok (natToBits[8] 3) (natToBits[8] 5))
+println(sintArith8_neg_ok (natToBits[8] 3) (natToBits[8] 5))
+println(sintCmp4_lt_ok (natToBits[4] 3) (natToBits[4] 5))
+println(sintCmp4_le_ok (natToBits[4] 3) (natToBits[4] 5))
+println(sintCmp4_gt_ok (natToBits[4] 3) (natToBits[4] 5))
+println(sintCmp4_ge_ok (natToBits[4] 3) (natToBits[4] 5))
+println(sintResize4to8_z_ok (natToBits[4] 3))
+println(sintResize4to8_t_ok (natToBits[4] 3))
+println("sint proof ok")
+println(sintMulNat8_lowers)
+println(sintMul8x8_lowers)
+println(sintMulNat8_mul_ok (natToBits[8] 3))
+println(sintMul8x8_mul_ok (natToBits[8] 3) (natToBits[8] 5))
+
+`
+          ),
+(e.file_hdl_typed_core =
+            `
+
+// ============================================================
+// S1 prototype: typed combinational core IR + denotation
+//
+// Uses the prelude core types (hdl-core.typort): HType / TExpr / HVal / cirEval.
+// Machine-checked by the Typort kernel (typort check examples/hdl_typed_core.typort):
+//   * GADT TExpr(t: HType) indexed by the value-level HType (incl. Nat widths)
+//   * typed cirEval[t]: TExpr t -> typed env -> HVal t  (no unsafe coercions)
+//   * mux2 (Bool and UInt[8]): eval of eMux equals if_then_else
+//   * fullAdder1 (gate-level expressions): sum/cout satisfy the one-bit
+//     arithmetic identity (the same contract as adder_proof's full_adder_ok)
+//
+// Prototype limits (see docs/hdl-typed-core-design.md, §10):
+//   - env is a type-indexed function with String signal names (S2 transitional;
+//     Nat SigIds at lowering are the target); generic heterogeneous binding
+//     stores still need decidable HType equality + transport
+//   - expressions here use variables for Bool inputs and literal payloads for
+//     UInt data; the flat CombCore defs reference inputs only (axb is inlined)
+// ============================================================
+
+// generic Bool environment: maps names "a", "b", "c" to the three Booleans.
+def envBool3(a: Boolean, b: Boolean, c: Boolean): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => match str_eq(name, "a") {
+            case true => vBool(a)
+            case false => match str_eq(name, "b") {
+                case true => vBool(b)
+                case false => match str_eq(name, "c") {
+                    case true => vBool(c)
+                    case false => zeroVal hBool
+                }
+            }
+        }
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+// ----- mux2 (Bool version) -----
+def muxBoolExpr: TExpr hBool = eMux(eVar "c", eVar "a", eVar "b")
+def muxBool(a: Boolean, b: Boolean, sel: Boolean): Boolean =
+    match cirEval muxBoolExpr (envBool3 a b sel) {
+        case vBool(x) => x
+    }
+def muxBool_ok(a: Boolean, b: Boolean, sel: Boolean): Eq (muxBool a b sel) (if_then_else sel a b) =
+    match sel {
+        case true => rfl
+        case false => rfl
+    }
+
+// ----- mux2 (UInt[8] data) -----
+// Bool-only env for the select variable (the UInt[8] data are literal payloads;
+// generic UInt input env construction needs the HType equality work, see doc).
+def envBool1(sel: Boolean): (t: HType) -> String -> HVal t =
+    t => name => match t {
+        case hBool => match str_eq(name, "sel") {
+            case true => vBool(sel)
+            case false => zeroVal hBool
+        }
+        case hBits(w) => zeroVal (hBits w)
+        case hUInt(w) => zeroVal (hUInt w)
+        case hSInt(w) => zeroVal (hSInt w)
+    }
+
+def mux2Expr(a: Vec[Boolean] 8, b: Vec[Boolean] 8): TExpr (hUInt 8) =
+    eMux(eVar "sel", eUIntLit(8, a), eUIntLit(8, b))
+def mux2UInt8(sel: Boolean, a: Vec[Boolean] 8, b: Vec[Boolean] 8): Vec[Boolean] 8 =
+    match cirEval (mux2Expr a b) (envBool1 sel) {
+        case vUInt(w, bits) => bits
+    }
+def mux2UInt8_ok(sel: Boolean, a: Vec[Boolean] 8, b: Vec[Boolean] 8):
+    Eq (mux2UInt8 sel a b) (if_then_else sel a b) =
+    match sel {
+        case true => rfl
+        case false => rfl
+    }
+
+// ----- fullAdder1: gate-level expressions over three symbolic Bool vars -----
+def axb: TExpr hBool = eXor(eVar "a", eVar "b")
+def sumExpr: TExpr hBool = eXor(eVar "c", axb)
+def coutExpr: TExpr hBool = eOr(eOr(eAnd(eVar "a", eVar "b"), eAnd(eVar "a", eVar "c")), eAnd(eVar "b", eVar "c"))
+
+def fullAdderSum(a: Boolean, b: Boolean, c: Boolean): Boolean =
+    match cirEval sumExpr (envBool3 a b c) {
+        case vBool(x) => x
+    }
+def fullAdderCout(a: Boolean, b: Boolean, c: Boolean): Boolean =
+    match cirEval coutExpr (envBool3 a b c) {
+        case vBool(x) => x
+    }
+
+// The contract as a named proposition (reusable by Verified / Satisfies later).
+def FullAdder1Spec(a: Boolean, b: Boolean, cin: Boolean, s: Boolean, co: Boolean): Type 0 =
+    Eq (bool_to_nat(s) + double(bool_to_nat(co))) (bool_to_nat(a) + bool_to_nat(b) + bool_to_nat(cin))
+
+def fullAdder1_ok(a: Boolean, b: Boolean, cin: Boolean):
+    FullAdder1Spec(a, b, cin, fullAdderSum(a, b, cin), fullAdderCout(a, b, cin)) =
+    match (a, b, cin) {
+        case (false, false, false) => rfl
+        case (false, false, true) => rfl
+        case (false, true, false) => rfl
+        case (false, true, true) => rfl
+        case (true, false, false) => rfl
+        case (true, false, true) => rfl
+        case (true, true, false) => rfl
+        case (true, true, true) => rfl
+    }
+
+// ----- core module data shape (types now live in prelude hdl-core-sem) -----
+def fullAdder1Core: CombCore =
+    CombCore.mk("fullAdder1",
+        lcons(CoreSig.mk("a", hBool, dIn),
+        lcons(CoreSig.mk("b", hBool, dIn),
+        lcons(CoreSig.mk("cin", hBool, dIn),
+        lcons(CoreSig.mk("sum", hBool, dOut),
+        lcons(CoreSig.mk("cout", hBool, dOut),
+        lnil))))),
+        lcons(CoreDef.mk("sum", hBool, sumExpr),
+        lcons(CoreDef.mk("cout", hBool, coutExpr), lnil)), lnil)
+println(muxBool(true, false, true))
+println(fullAdderSum(true, true, false))
+println(fullAdderCout(true, true, false))
+println(fullAdder1_ok(true, true, false))
+println(muxBool_ok(false, true, true))
+println(mux2UInt8_ok(true, vec_replicate 8 false, vec_replicate 8 true))
+
+`
+          ),
+(e.file_hdl_uint_more =
+            `
+
+// S4 numeric slice: cross-width multiply / expand / Nat-literal arithmetic enter typed core.
+// +^/-^ became typed after the L13a typeclass-Nat-parameter freeze fix (they used to be
+// blocked: reading back a concat-produced tcore box did natDecEq on a frozen width).
+module uintMore8 {
+    input a = UInt[8]
+    input b = UInt[8]
+    output prod = UInt[16]
+    output ext = UInt[9]
+    output plusOne = UInt[8]
+    output minusOne = UInt[8]
+    output carry = UInt[9]
+    output borrow = UInt[9]
+    prod := a * b
+    ext := a.expand
+    plusOne := a + 1
+    minusOne := a - 1
+    carry := a +^ b
+    borrow := a -^ b
+}
+
+def isSomeCoreM(o: Option[CombCore]): Boolean = match o {
+    case Some(_) => true
+    case None => false
+}
+def uintMoreBuilt: Option[CombCore] = lowerTopTree(uintMore8.create.tree)
+def uintMore_lowers: Eq (isSomeCoreM uintMoreBuilt) true = rfl
+println(uintMore_lowers)
+println(moduleTreeVL(uintMore8.create.tree))
+println("uint more ok")
 
 `
           ),
